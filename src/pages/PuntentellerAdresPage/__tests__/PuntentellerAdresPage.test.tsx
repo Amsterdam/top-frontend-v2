@@ -215,15 +215,18 @@ describe("PuntentellerAdresPage", () => {
     ).toBeDefined()
   })
 
-  it("shows PDOK's weergavenaam of the bagId, without postcode and woonplaats", async () => {
+  it("shows PDOK's weergavenaam of the bagId with postcode, without woonplaats", async () => {
     mockUseBagPdokAddress.mockReturnValue({
-      data: { weergavenaam: "Tjasker 59-H, 1035CS Amsterdam" },
+      data: {
+        weergavenaam: "Tjasker 59-H, 1035CS Amsterdam",
+        postcode: "1035CS",
+      },
     })
     render(<PuntentellerAdresPage />)
 
     expect(
       await screen.findByRole("heading", {
-        name: "Puntentelling (Tjasker 59-H)",
+        name: "Puntentelling (Tjasker 59-H, 1035CS)",
       }),
     ).toBeDefined()
     expect(mockUseBagPdokAddress).toHaveBeenCalledWith("abc123")
