@@ -5,14 +5,17 @@ import { useFocusOpenRoom } from "../useFocusOpenRoom"
 function Harness({
   openRoomId,
   withOppervlakte = true,
+  withLengte = false,
 }: {
   openRoomId?: string
   withOppervlakte?: boolean
+  withLengte?: boolean
 }) {
   const ref = useFocusOpenRoom(openRoomId)
   return (
     <div ref={ref} data-testid="room">
       <input name="ruimtes.0.naam" />
+      {withLengte && <input name="ruimtes.0.vlakken.0.lengte" />}
       {withOppervlakte && <input name="ruimtes.0.oppervlakte" />}
     </div>
   )
@@ -53,6 +56,22 @@ describe("useFocusOpenRoom", () => {
       behavior: "auto",
       block: "start",
     })
+  })
+
+  it("focuses the lengte, before the oppervlakte, so lengte x breedte can be typed in", () => {
+    render(<Harness openRoomId="a" withLengte />)
+
+    expect(document.activeElement?.getAttribute("name")).toBe(
+      "ruimtes.0.vlakken.0.lengte",
+    )
+  })
+
+  it("focuses the oppervlakte when the room has no lengte", () => {
+    render(<Harness openRoomId="a" />)
+
+    expect(document.activeElement?.getAttribute("name")).toBe(
+      "ruimtes.0.oppervlakte",
+    )
   })
 
   it("focuses the first field when the room has no oppervlakte", () => {

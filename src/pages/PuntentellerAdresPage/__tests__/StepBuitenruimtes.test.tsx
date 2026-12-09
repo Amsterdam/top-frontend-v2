@@ -103,13 +103,13 @@ describe("StepBuitenruimtes", () => {
     ).toBeDefined()
   })
 
-  it("focuses the oppervlakte of a buitenruimte once it's opened for editing", () => {
+  it("focuses the lengte of a buitenruimte once it's opened for editing", () => {
     render(<Harness values={{ buitenruimtes: [balkon(8)] }} onForm={vi.fn()} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Wijzigen" }))
 
     expect(document.activeElement?.getAttribute("name")).toBe(
-      "buitenruimtes.0.vlakken.0.oppervlakte",
+      "buitenruimtes.0.vlakken.0.lengte",
     )
   })
 

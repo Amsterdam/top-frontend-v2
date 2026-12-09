@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react"
 
 /**
- * Scrolls to a room's form once it opens (added or picked for editing) and focuses its
- * oppervlakte, or its first field when the type has none (e.g. overloop), so the user continues
+ * Scrolls to a room's form once it opens (added or picked for editing) and focuses the lengte of
+ * its oppervlakte, since lengte x breedte is the usual way in; else its oppervlakte, or its first
+ * field when the type has none (e.g. overloop), so the user continues
  * there instead of scrolling down from the type buttons or the table. The scroll is smooth,
  * unless the user asked for reduced motion.
  *
@@ -26,6 +27,7 @@ export function useFocusOpenRoom(openRoomId?: string) {
       block: "start",
     })
     const field =
+      container.querySelector<HTMLElement>('[name$=".lengte"]') ??
       container.querySelector<HTMLElement>('[name$=".oppervlakte"]') ??
       container.querySelector<HTMLElement>("input, select, textarea")
     field?.focus({ preventScroll: true })

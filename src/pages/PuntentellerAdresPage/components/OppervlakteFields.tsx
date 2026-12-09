@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react"
+import { flushSync } from "react-dom"
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import {
   Button,
@@ -64,6 +65,15 @@ export function OppervlakteFields({ name, index }: Props) {
 
   const isMultiple = fields.length > 1
 
+  // The new row starts at its lengte, like an opened room (useFocusOpenRoom). Focused through
+  // the DOM: TextInputControl puts its own ref on the input instead of RHF's, so append's
+  // shouldFocus can't reach it.
+  const addVlak = () => {
+    const lengteName = `${name}.${index}.vlakken.${fields.length}.lengte`
+    flushSync(() => append(emptyVlak(), { shouldFocus: false }))
+    document.querySelector<HTMLElement>(`[name="${lengteName}"]`)?.focus()
+  }
+
   return (
     <>
       <Grid.Cell span="all" appearance="transparent">
@@ -99,7 +109,7 @@ export function OppervlakteFields({ name, index }: Props) {
           variant="tertiary"
           icon={PlusIcon}
           iconBefore
-          onClick={() => append(emptyVlak())}
+          onClick={addVlak}
         >
           Oppervlakte toevoegen
         </Button>
