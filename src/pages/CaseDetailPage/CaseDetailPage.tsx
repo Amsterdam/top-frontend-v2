@@ -10,6 +10,7 @@ import {
   StandaloneLink,
 } from "@amsterdam/design-system-react"
 import {
+  AwardRibbonIcon,
   ChevronBackwardIcon,
   DeleteIcon,
   HouseIcon,
@@ -51,6 +52,9 @@ import {
 import CompleteVisitButton from "@/pages/ListPage/components/CompleteVisitButton/CompleteVisitButton"
 import { useDeleteItineraryItem } from "@/pages/ListPage/hooks/useDeleteItineraryItem"
 
+// The puntenteller only applies to this theme (compared by name, like elsewhere).
+const PUNTENTELLER_THEME_NAME = "goed verhuurderschap"
+
 export default function CaseDetailPage() {
   const { itineraryId, caseId } = useParams<{
     itineraryId?: string
@@ -87,6 +91,9 @@ export default function CaseDetailPage() {
     : null
 
   const bagId = data?.address?.bag_id
+  const showPuntenteller =
+    Boolean(bagId) &&
+    data?.theme?.name?.trim().toLowerCase() === PUNTENTELLER_THEME_NAME
   const startDate = dayjs().subtract(1, "year").startOf("year").format()
   const {
     data: registrationsData,
@@ -186,6 +193,15 @@ export default function CaseDetailPage() {
         <StatusBadge statusName={statusName} />
       </Row>
       <ActionGroup>
+        {showPuntenteller && (
+          <Button
+            variant="secondary"
+            icon={AwardRibbonIcon}
+            onClick={() => navigate(`/puntenteller/${bagId}/nieuw`)}
+          >
+            Puntenteller
+          </Button>
+        )}
         {visitState === VisitState.InProgress &&
           itineraryItem &&
           mostRecentVisit && (
