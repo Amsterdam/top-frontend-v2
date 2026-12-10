@@ -53,7 +53,6 @@ const menuItems: MenuItem[] = [
     href: "/puntenteller",
     icon: AwardRibbonIcon,
     label: "Puntenteller",
-    nonProdOnly: true,
   },
   {
     href: "/team-instellingen",

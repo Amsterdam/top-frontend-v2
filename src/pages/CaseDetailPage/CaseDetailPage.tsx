@@ -91,9 +91,7 @@ export default function CaseDetailPage() {
     : null
 
   const bagId = data?.address?.bag_id
-  // The puntenteller routes only exist outside PROD (see routes.tsx).
   const showPuntenteller =
-    isAcceptanceOrLocalEnvironment() &&
     Boolean(bagId) &&
     data?.theme?.name?.trim().toLowerCase() === PUNTENTELLER_THEME_NAME
   const startDate = dayjs().subtract(1, "year").startOf("year").format()

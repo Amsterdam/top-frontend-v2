@@ -20,7 +20,6 @@ import PuntentellingenPage from "@/pages/PuntentellingenPage/PuntentellingenPage
 import VeelgesteldeVragenPage from "@/pages/VeelgesteldeVragenPage/VeelgesteldeVragenPage"
 import RequirePermissions from "./RequirePermissions"
 import { APP_PERMISSIONS } from "@/shared/permissions"
-import { isAcceptanceOrLocalEnvironment } from "@/config/isAcceptanceOrLocalEnvironment"
 
 export const routes = [
   {
@@ -59,21 +58,16 @@ export const routes = [
       },
       { path: "looplijsten/nieuw", element: <ChooseThemePage /> },
       { path: "veelgestelde-vragen", element: <VeelgesteldeVragenPage /> },
-      // The puntenteller is not live yet: only routed outside PROD (runtime env, same build as ACC).
-      ...(isAcceptanceOrLocalEnvironment()
-        ? [
-            { path: "puntenteller", element: <PuntentellerPage /> },
-            { path: "puntenteller/:bagId", element: <PuntentellingenPage /> },
-            {
-              path: "puntenteller/:bagId/nieuw",
-              element: <PuntentellerAdresPage />,
-            },
-            {
-              path: "puntenteller/:bagId/:puntentellingId",
-              element: <PuntentellerAdresPage />,
-            },
-          ]
-        : []),
+      { path: "puntenteller", element: <PuntentellerPage /> },
+      { path: "puntenteller/:bagId", element: <PuntentellingenPage /> },
+      {
+        path: "puntenteller/:bagId/nieuw",
+        element: <PuntentellerAdresPage />,
+      },
+      {
+        path: "puntenteller/:bagId/:puntentellingId",
+        element: <PuntentellerAdresPage />,
+      },
       {
         element: (
           <RequirePermissions
