@@ -80,6 +80,20 @@ describe("OppervlakteFields", () => {
     expect(screen.getByText("23 m²")).toBeTruthy()
   })
 
+  it("focuses the lengte of a row added with the plus button", async () => {
+    render(<Harness room={{}} />)
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Oppervlakte toevoegen" }),
+    )
+
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("name")).toBe(
+        "binnenruimtes.0.vlakken.1.lengte",
+      ),
+    )
+  })
+
   it("leaves a removed row out of the total", async () => {
     render(
       <Harness
