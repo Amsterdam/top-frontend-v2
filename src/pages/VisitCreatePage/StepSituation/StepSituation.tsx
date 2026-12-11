@@ -1,16 +1,17 @@
 import { ActionGroup, Button } from "@amsterdam/design-system-react"
 import { ChevronForwardIcon } from "@amsterdam/design-system-react-icons"
 import dayjs from "dayjs"
-import { RadioControl, TimeControl } from "@amsterdam/ee-ads-rhf"
+import { RadioControl } from "@amsterdam/ee-ads-rhf"
 import type { FormValuesVisit } from "../FormValuesVisit"
 import { useFormContext, useWatch } from "react-hook-form"
+import { StartTimeOtherField } from "./StartTimeOtherField"
 
 type Props = {
   onNextStep: () => void
 }
 
 function StepSituation({ onNextStep }: Props) {
-  const { control } = useFormContext<FormValuesVisit>()
+  const { control, trigger } = useFormContext<FormValuesVisit>()
   const startTimeValue = useWatch({
     control,
     name: "start_time",
@@ -33,6 +34,14 @@ function StepSituation({ onNextStep }: Props) {
 
   const now = dayjs().format("HH:mm")
 
+  // The other start time is only validated on blur, so check it here too: a time like "25:00"
+  // mustn't get through.
+  const goToNextStep = async () => {
+    if (startTimeValue !== "other" || (await trigger("start_time_other"))) {
+      onNextStep()
+    }
+  }
+
   return (
     <>
       <RadioControl<FormValuesVisit>
@@ -50,16 +59,7 @@ function StepSituation({ onNextStep }: Props) {
         }}
       />
 
-      <TimeControl<FormValuesVisit>
-        label=""
-        name="start_time_other"
-        inputMode="text"
-        registerOptions={{
-          required: "Starttijd is verplicht",
-        }}
-        className="ams-mb-l"
-        shouldShow={(watch) => watch("start_time") === "other"}
-      />
+      {startTimeValue === "other" && <StartTimeOtherField />}
 
       <RadioControl<FormValuesVisit>
         label="Welke situatie is van toepassing?"
@@ -79,7 +79,7 @@ function StepSituation({ onNextStep }: Props) {
       />
       <ActionGroup>
         <Button
-          onClick={onNextStep}
+          onClick={goToNextStep}
           icon={ChevronForwardIcon}
           disabled={disabled}
         >

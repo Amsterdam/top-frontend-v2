@@ -1,5 +1,6 @@
 import dayjs from "dayjs"
 import type { FormValuesVisit } from "../FormValuesVisit"
+import { parseTime } from "./time"
 
 const nullify = (target: Record<string, unknown>, keys: string[]) => {
   for (const key of keys) {
@@ -18,8 +19,11 @@ export function mapValues(values: FormValuesVisit): VisitPayload {
     mappedValues[key] = value === "" ? null : value
   }
 
+  // The other start time may be typed as "930" or "14.30"; the backend gets "09:30", "14:30".
   const time =
-    values.start_time === "other" ? values.start_time_other : values.start_time
+    values.start_time === "other"
+      ? parseTime(values.start_time_other)
+      : values.start_time
 
   mappedValues.start_time = time
     ? dayjs().format("YYYY-M-D") + "T" + time
