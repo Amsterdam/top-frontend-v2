@@ -19,11 +19,13 @@ const VALUES: FormValuesVisit = {
 
 const today = dayjs().format("YYYY-M-D")
 
+/** VisitPayload is a union with `{ completed }`, which has no start_time. */
+const startTime = (values: FormValuesVisit) =>
+  (mapValues(values) as { start_time: string | null }).start_time
+
 describe("mapValues: start_time", () => {
   it("sends the chosen time of Nu", () => {
-    expect(mapValues({ ...VALUES, start_time: "10:15" }).start_time).toBe(
-      `${today}T10:15`,
-    )
+    expect(startTime({ ...VALUES, start_time: "10:15" })).toBe(`${today}T10:15`)
   })
 
   it.each([
@@ -33,15 +35,13 @@ describe("mapValues: start_time", () => {
     ["14.30", "14:30"],
   ])("sends the other time %j as %j", (typed, sent) => {
     expect(
-      mapValues({ ...VALUES, start_time: "other", start_time_other: typed })
-        .start_time,
+      startTime({ ...VALUES, start_time: "other", start_time_other: typed }),
     ).toBe(`${today}T${sent}`)
   })
 
   it("sends null without a valid other time", () => {
     expect(
-      mapValues({ ...VALUES, start_time: "other", start_time_other: "25:00" })
-        .start_time,
+      startTime({ ...VALUES, start_time: "other", start_time_other: "25:00" }),
     ).toBeNull()
   })
 })
