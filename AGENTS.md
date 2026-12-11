@@ -13,5 +13,6 @@ TOP (Toezicht op pad) is een app voor toezichthouders van de gemeente Amsterdam 
 
 ### FAQ bijhouden
 
-- Verandert er iets wat gebruikers zien of doen (nieuwe pagina, nieuwe flow, gewijzigd gedrag, nieuwe velden, offline-gedrag)? Controleer dan of de veelgestelde vragen in `src/pages/VeelgesteldeVragenPage/VeelgesteldeVragenPage.tsx` bijgewerkt moeten worden, en doe dat.
+- Pas de veelgestelde vragen in `src/pages/VeelgesteldeVragenPage/VeelgesteldeVragenPage.tsx` alleen aan bij nieuwe features of grote wijzigingen in een flow (zoals een nieuwe pagina).
+- Kleine aanpassingen aan bestaande velden of schermen hebben geen FAQ-update nodig, ook niet als een user story erom vraagt.
 - Puur technische wijzigingen (refactors, tests, tooling) hebben geen FAQ-update nodig.
