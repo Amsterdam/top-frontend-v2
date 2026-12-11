@@ -23,6 +23,7 @@ import { usePermissions } from "@/api/hooks"
 import { env } from "@/config/env"
 import { isAcceptanceOrLocalEnvironment } from "@/config/isAcceptanceOrLocalEnvironment"
 import { useOnlineStatus, useRedirectFromState } from "@/hooks"
+import { removeAllDrafts } from "@/shared/puntentellingDraft"
 import {
   APP_PERMISSIONS,
   hasRequiredPermissions,
@@ -73,6 +74,12 @@ export function DefaultLayout() {
   const navigate = useNavigate()
   const { data: permissions } = usePermissions()
   const isOnline = useOnlineStatus()
+
+  // Unsaved puntentelling input kept on the device mustn't stay behind for the next user.
+  const logout = () => {
+    removeAllDrafts()
+    void auth.signoutRedirect()
+  }
 
   const navigateTo = (path: string) => (event: MouseEvent) => {
     event.preventDefault()
@@ -127,7 +134,7 @@ export function DefaultLayout() {
             icon={LogOutIcon}
             onClick={(e) => {
               e.preventDefault()
-              auth.signoutRedirect()
+              logout()
             }}
           >
             Uitloggen
@@ -151,7 +158,7 @@ export function DefaultLayout() {
           icon={LogOutIcon}
           onClick={(e) => {
             e.preventDefault()
-            auth.signoutRedirect()
+            logout()
           }}
         >
           Uitloggen

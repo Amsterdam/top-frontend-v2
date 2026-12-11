@@ -12,6 +12,7 @@ import {
   type UseFormReturn,
 } from "react-hook-form"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { draftKey, readDraft } from "@/shared/puntentellingDraft"
 import PuntentellerAdresPage from "../PuntentellerAdresPage"
 
 const mockParams = { bagId: "abc123" }
@@ -19,6 +20,7 @@ const mockNavigate = vi.fn()
 const mockMutate = vi.fn()
 const mockMaakDefinitief = vi.fn()
 const mockShowToast = vi.fn()
+const mockDismissToast = vi.fn()
 const mockFindMissingFields = vi.fn()
 const mockUseBagPdokAddress = vi.fn()
 const mockUseAddressInvoerwaarden = vi.fn()
@@ -110,7 +112,10 @@ vi.mock("../helpers/findMissingFields", () => ({
 }))
 
 vi.mock("@/components/toasts/useToast", () => ({
-  useToast: () => ({ showToast: mockShowToast }),
+  useToast: () => ({
+    showToast: mockShowToast,
+    dismissToast: mockDismissToast,
+  }),
 }))
 
 vi.mock("@amsterdam/ee-ads-rhf", async (importOriginal) => {
@@ -190,6 +195,8 @@ vi.mock("../StepResultaat/StepResultaat", () => ({
 describe("PuntentellerAdresPage", () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // The input kept on the device (puntentellingDraft) mustn't carry over between tests.
+    window.localStorage.clear()
     mockUseAddressInvoerwaarden.mockReturnValue({
       data: DUMMY_INVOERWAARDEN,
       isPending: false,
@@ -759,6 +766,227 @@ describe("PuntentellerAdresPage", () => {
         }),
       )
       expect(mockNavigate).toHaveBeenCalledWith("/puntenteller/abc123")
+    })
+  })
+
+  describe("invoer bewaren op de telefoon", () => {
+    const NIEUW_KEY = draftKey("abc123")
+    const save = async () => {
+      fireEvent.click(
+        await screen.findByRole("link", { name: "Bijzonderheden" }),
+      )
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Sla op als concept en bereken",
+        }),
+      )
+    }
+    const changeBouwjaar = (bouwjaar: number) =>
+      fireEvent.click(
+        screen.getByRole("button", { name: `Bouwjaar ${bouwjaar}` }),
+      )
+    /** Leaves a draft with bouwjaar 1990 behind, as after a failed save and going back. */
+    const leaveDraft = async () => {
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+      cleanup()
+      mockStepMounted.mockClear()
+    }
+    const lastMountedValues = () =>
+      mockStepMounted.mock.lastCall?.[0] as GebruikersinvoerFormValues
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it("keeps the input on the device as it changes, and drops it once undone", async () => {
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      // The form starts with the invoerwaarden's bouwjaar.
+      expect(lastMountedValues().bouwjaar).toBe(1970)
+      expect(readDraft(NIEUW_KEY)).toBeNull()
+
+      changeBouwjaar(1990)
+      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+
+      changeBouwjaar(1970)
+      expect(readDraft(NIEUW_KEY)).toBeNull()
+    })
+
+    it("offers the kept input before the form opens, and restores it", async () => {
+      await leaveDraft()
+
+      render(<PuntentellerAdresPage />)
+
+      expect(
+        await screen.findByText("Niet-opgeslagen invoer gevonden"),
+      ).toBeDefined()
+      expect(
+        screen.getByText(/Kies Weggooien om opnieuw te beginnen/),
+      ).toBeDefined()
+      expect(screen.queryByText("Stap woninggegevens")).toBeNull()
+
+      fireEvent.click(screen.getByRole("button", { name: "Herstellen" }))
+
+      expect(await screen.findByText("Stap woninggegevens")).toBeDefined()
+      expect(lastMountedValues().bouwjaar).toBe(1990)
+      expect(screen.queryByText("Niet-opgeslagen invoer gevonden")).toBeNull()
+      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+    })
+
+    it("throws the kept input away and starts over", async () => {
+      await leaveDraft()
+
+      render(<PuntentellerAdresPage />)
+      fireEvent.click(await screen.findByRole("button", { name: "Weggooien" }))
+
+      expect(await screen.findByText("Stap woninggegevens")).toBeDefined()
+      expect(lastMountedValues().bouwjaar).toBe(1970)
+      expect(readDraft(NIEUW_KEY)).toBeNull()
+    })
+
+    it("offers the kept input of a saved puntentelling under its own id", async () => {
+      mockUseInitialValues.mockReturnValue({
+        values: { bouwjaar: 1970 },
+        puntentelling: DUMMY_PUNTENTELLING,
+        isPending: false,
+        isError: false,
+      })
+      await leaveDraft()
+      expect(readDraft(draftKey("abc123", 1))?.values.bouwjaar).toBe(1990)
+      expect(readDraft(NIEUW_KEY)).toBeNull()
+
+      render(<PuntentellerAdresPage />)
+
+      expect(
+        await screen.findByText(
+          /Kies Weggooien om verder te gaan met de laatst opgeslagen versie/,
+        ),
+      ).toBeDefined()
+    })
+
+    it("drops the kept input once saved", async () => {
+      mockMutate.mockImplementation(
+        (
+          _values: unknown,
+          { onSuccess }: { onSuccess: (data: PuntentellingDetail) => void },
+        ) => onSuccess(DUMMY_PUNTENTELLING),
+      )
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+
+      await save()
+
+      await screen.findByText("Stap resultaat")
+      expect(readDraft(NIEUW_KEY)).toBeNull()
+      expect(readDraft(draftKey("abc123", 1))).toBeNull()
+    })
+
+    it("keeps the input when saving fails, and says so until closed", async () => {
+      mockMutate.mockImplementation(
+        (_values: unknown, { onError }: { onError: () => void }) => onError(),
+      )
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+
+      await save()
+
+      await waitFor(() =>
+        expect(mockShowToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Opslaan mislukt",
+            description: expect.stringContaining(
+              "Je invoer is bewaard op deze telefoon",
+            ),
+            severity: "error",
+            persistent: true,
+          }),
+        ),
+      )
+      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+    })
+
+    it("shows one message however often saving fails, and closes it once saving works", async () => {
+      mockShowToast.mockImplementation(
+        ({ title }: { title: string }) => `toast-${title}`,
+      )
+      mockMutate.mockImplementation(
+        (_values: unknown, { onError }: { onError: () => void }) => onError(),
+      )
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+      await save()
+      await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(1))
+      expect(mockDismissToast).not.toHaveBeenCalled()
+
+      // Trying again replaces the message rather than adding one.
+      fireEvent.click(
+        screen.getByRole("button", { name: "Sla op als concept en bereken" }),
+      )
+      await waitFor(() => expect(mockShowToast).toHaveBeenCalledTimes(2))
+      expect(mockDismissToast).toHaveBeenCalledWith("toast-Opslaan mislukt")
+
+      mockDismissToast.mockClear()
+      mockMutate.mockImplementation(
+        (
+          _values: unknown,
+          { onSuccess }: { onSuccess: (data: PuntentellingDetail) => void },
+        ) => onSuccess(DUMMY_PUNTENTELLING),
+      )
+      fireEvent.click(
+        screen.getByRole("button", { name: "Sla op als concept en bereken" }),
+      )
+
+      await screen.findByText("Stap resultaat")
+      expect(mockDismissToast).toHaveBeenCalledWith("toast-Opslaan mislukt")
+    })
+
+    it("warns not to leave when the input couldn't be kept", async () => {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("Quota exceeded", "QuotaExceededError")
+      })
+      mockMutate.mockImplementation(
+        (_values: unknown, { onError }: { onError: () => void }) => onError(),
+      )
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+
+      await save()
+
+      await waitFor(() =>
+        expect(mockShowToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            description: expect.stringContaining("Ga niet terug"),
+          }),
+        ),
+      )
+    })
+
+    it("doesn't try to save without a connection, and says so right away", async () => {
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+      render(<PuntentellerAdresPage />)
+      await screen.findByText("Stap woninggegevens")
+      changeBouwjaar(1990)
+
+      await save()
+
+      await waitFor(() =>
+        expect(mockShowToast).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Geen verbinding",
+            description: expect.stringContaining(
+              "Je invoer is bewaard op deze telefoon",
+            ),
+          }),
+        ),
+      )
+      expect(mockMutate).not.toHaveBeenCalled()
+      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
     })
   })
 

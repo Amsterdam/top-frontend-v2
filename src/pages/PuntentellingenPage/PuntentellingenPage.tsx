@@ -15,8 +15,10 @@ import { useAddressPuntentellingen, useBagPdokAddress } from "@/api/hooks"
 import { AmsterdamCrossSpinner, Table } from "@/components"
 import { formatDate } from "@/shared/dateFormatters"
 import { formatPunten } from "@/shared/formatPunten"
+import { listDrafts } from "@/shared/puntentellingDraft"
 import { useDialog } from "@/hooks/useDialog"
 import { DeletePuntentellingButton } from "./DeletePuntentellingButton"
+import { DraftsAlert } from "./DraftsAlert"
 import { EditPuntentellingButton } from "./EditPuntentellingButton"
 import {
   DELETE_PUNTENTELLING_DIALOG_ID,
@@ -101,6 +103,8 @@ export default function PuntentellingenPage() {
 
   // "Aalsmeerplein 1-H": the part of PDOK's weergavenaam before the postcode, as in the search.
   const adres = pdokAddress?.weergavenaam.split(",")[0]
+  // Input kept on this device that wasn't saved, e.g. after saving failed without signal.
+  const drafts = bagId ? listDrafts(bagId) : []
 
   // An empty list from the cache may be stale (a colleague may have saved one since), so it's
   // only redirected on once the refetch is in.
@@ -140,6 +144,12 @@ export default function PuntentellingenPage() {
           </Button>
         </Row>
       </Grid.Cell>
+
+      {bagId && drafts.length > 0 && (
+        <Grid.Cell span="all" appearance="transparent">
+          <DraftsAlert bagId={bagId} drafts={drafts} search={search} />
+        </Grid.Cell>
+      )}
 
       {isError ? (
         <Grid.Cell span="all" appearance="transparent">

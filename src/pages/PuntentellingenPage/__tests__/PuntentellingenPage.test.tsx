@@ -9,6 +9,7 @@ import {
 import dayjs from "dayjs"
 import "dayjs/locale/nl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { draftKey, writeDraft } from "@/shared/puntentellingDraft"
 import PuntentellingenPage from "../PuntentellingenPage"
 
 // The app sets the Dutch locale in App.tsx, which these tests don't render.
@@ -111,6 +112,8 @@ describe("PuntentellingenPage", () => {
 
   afterEach(() => {
     cleanup()
+    window.localStorage.clear()
+    vi.useRealTimers()
   })
 
   it("shows the address in the heading and the kruimelpad", () => {
@@ -341,5 +344,54 @@ describe("PuntentellingenPage", () => {
     expect(
       screen.getByRole("heading", { name: "Puntentellingen niet opgehaald" }),
     ).toBeDefined()
+  })
+
+  describe("niet-opgeslagen invoer op deze telefoon", () => {
+    const VALUES = { bouwjaar: 1990 } as GebruikersinvoerFormValues
+
+    it("isn't shown without kept input", () => {
+      render(<PuntentellingenPage />)
+
+      expect(
+        screen.queryByRole("heading", {
+          name: "Niet-opgeslagen invoer op deze telefoon",
+        }),
+      ).toBeNull()
+    })
+
+    it("links to the puntentellingen with kept input, of this address only", () => {
+      vi.useFakeTimers({ now: new Date("2026-12-08T14:32:00") })
+      writeDraft(draftKey("abc123"), VALUES)
+      writeDraft(draftKey("abc123", 2), VALUES)
+      writeDraft(draftKey("ander-adres"), VALUES)
+      mockLocation.search = "?dummydata=socialehuur"
+      render(<PuntentellingenPage />)
+
+      const alert = screen
+        .getByRole("heading", {
+          name: "Niet-opgeslagen invoer op deze telefoon",
+        })
+        .closest(".ams-alert") as HTMLElement
+      const links = within(alert).getAllByRole("link")
+      expect(links.map((link) => link.textContent)).toEqual([
+        "Nieuwe puntentelling",
+        "Bestaande puntentelling",
+      ])
+      expect(
+        within(alert)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual([
+        "Nieuwe puntentelling (laatst gewijzigd op 8 dec 2026 om 14:32)",
+        "Bestaande puntentelling (laatst gewijzigd op 8 dec 2026 om 14:32)",
+      ])
+
+      fireEvent.click(links[0])
+      expect(mockNavigate).toHaveBeenCalledWith(
+        "/puntenteller/abc123/nieuw?dummydata=socialehuur",
+      )
+      fireEvent.click(links[1])
+      expect(mockNavigate).toHaveBeenCalledWith("/puntenteller/abc123/2")
+    })
   })
 })

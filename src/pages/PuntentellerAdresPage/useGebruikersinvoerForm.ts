@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useNavigate } from "react-router"
 import {
@@ -7,6 +7,13 @@ import {
   useSavePuntentelling,
 } from "@/api/hooks"
 import { useToast } from "@/components/toasts/useToast"
+import {
+  draftKey,
+  readDraft,
+  removeDraft,
+  writeDraft,
+  type PuntentellingDraft,
+} from "@/shared/puntentellingDraft"
 import { findMissingFields } from "./helpers/findMissingFields"
 import { mapFormValuesToPayload } from "./helpers/mapFormValuesToPayload"
 import { mapInvoerwaardenToFormValues } from "./helpers/mapInvoerwaardenToFormValues"
@@ -38,6 +45,9 @@ const defaultValues: GebruikersinvoerFormValues = {
   bijzondere_voorziening_intercom_met_beeld: "false",
 }
 
+const toPayloadJson = (values: GebruikersinvoerFormValues) =>
+  JSON.stringify(mapFormValuesToPayload(values))
+
 type Options = {
   /** Called once the backend has saved the invoer and returned the berekening. */
   onCalculated?: () => void
@@ -59,7 +69,7 @@ export function useGebruikersinvoerForm(
   const savePuntentelling = useSavePuntentelling(bagId)
   const maakDefinitief = useMaakPuntentellingDefinitief(bagId)
   const navigate = useNavigate()
-  const { showToast } = useToast()
+  const { showToast, dismissToast } = useToast()
   // The last successful save: its payload (as JSON) to tell whether the form has changed
   // since, and its resultaat, which stays when saving again fails.
   const [lastSave, setLastSave] = useState<{
@@ -102,9 +112,55 @@ export function useGebruikersinvoerForm(
   // overwrite the (saved) WOZ-waarde with the invoerwaarden's.
   const [filledInForBagId, setFilledInForBagId] = useState<string>()
   const isFilledIn = filledInForBagId === bagId
+  // The payload the form starts from: a draft that's no different adds nothing.
+  const startPayload = useMemo(() => toPayloadJson(startValues), [startValues])
+  // Input kept on the device from an earlier visit (see puntentellingDraft), until the user
+  // picks it up again or throws it away. The steps wait for that choice, so nothing is typed
+  // over it and the steps' effects don't take its values for changes.
+  const [foundDraft, setFoundDraft] = useState<PuntentellingDraft>()
+  const key = bagId === undefined ? undefined : draftKey(bagId, puntentellingId)
   if (!isPending && !isFilledIn) {
     setFilledInForBagId(bagId)
     form.reset(startValues)
+
+    const draft = key ? readDraft(key) : null
+    if (draft && toPayloadJson(draft.values) !== startPayload) {
+      setFoundDraft(draft)
+    } else if (key) {
+      removeDraft(key)
+    }
+  }
+
+  // Keeps the input on the device while it differs from what was last saved (or, before the
+  // first save, from where the form started), so a failed save or going back doesn't lose it.
+  // Whether that worked, for the message when saving fails.
+  const baselinePayload = lastSave?.payload ?? startPayload
+  const isDraftStored = useRef(true)
+  useEffect(() => {
+    if (!key || !isFilledIn || foundDraft) return
+
+    return form.subscribe({
+      formState: { values: true },
+      callback: ({ values }) => {
+        if (toPayloadJson(values) === baselinePayload) {
+          removeDraft(key)
+          isDraftStored.current = true
+        } else {
+          isDraftStored.current = writeDraft(key, values)
+        }
+      },
+    })
+  }, [form, key, isFilledIn, foundDraft, baselinePayload])
+
+  const restoreDraft = () => {
+    if (!foundDraft) return
+    form.reset(foundDraft.values)
+    setFoundDraft(undefined)
+  }
+
+  const discardDraft = () => {
+    if (key) removeDraft(key)
+    setFoundDraft(undefined)
   }
 
   // A reopened puntentelling starts out saved as it stands, berekening and all, until it's
@@ -113,17 +169,43 @@ export function useGebruikersinvoerForm(
   const reopenedSave = useMemo(
     () =>
       puntentelling && {
-        payload: JSON.stringify(mapFormValuesToPayload(startValues)),
+        payload: startPayload,
         resultaat: puntentelling.punten_resultaat,
       },
-    [puntentelling, startValues],
+    [puntentelling, startPayload],
   )
   const currentSave = lastSave ?? reopenedSave
+
+  // Stays until closed: after a long wait without signal it shouldn't be gone before it's read.
+  // Only one at a time, however often saving is tried, and gone once saving works.
+  const saveFailedToastId = useRef<string>(undefined)
+  const dismissSaveFailedToast = () => {
+    if (saveFailedToastId.current) dismissToast(saveFailedToastId.current)
+    saveFailedToastId.current = undefined
+  }
+  const showSaveFailedToast = (title: string) => {
+    dismissSaveFailedToast()
+    saveFailedToastId.current = showToast({
+      title,
+      description: isDraftStored.current
+        ? "De puntentelling is niet opgeslagen. Je invoer is bewaard op deze telefoon. Probeer het opnieuw zodra je bereik hebt."
+        : "De puntentelling is niet opgeslagen. Ga niet terug en sluit de app niet, want dan ben je je invoer kwijt. Probeer het opnieuw zodra je bereik hebt.",
+      severity: "error",
+      persistent: true,
+    })
+  }
 
   const onSubmit = (values: GebruikersinvoerFormValues) => {
     // handleSubmit only validates the fields of the current step (the resultaat has none).
     if (findMissingFields(values, invoerwaarden).length > 0) {
       onMissingFields?.()
+      return
+    }
+
+    // Without a connection saving can only fail, after a long wait; the input stays on the
+    // device (see the draft above), so the user can save again once there's signal.
+    if (!navigator.onLine) {
+      showSaveFailedToast("Geen verbinding")
       return
     }
 
@@ -137,6 +219,16 @@ export function useGebruikersinvoerForm(
             resultaat: puntentelling.punten_resultaat,
           })
           setSavedCompleted(puntentelling.completed)
+          dismissSaveFailedToast()
+          // Saved, so the kept input isn't needed any more. What's been changed during the
+          // save hasn't been saved, so that's kept, under the saved puntentelling.
+          if (bagId !== undefined) {
+            removeDraft(draftKey(bagId, puntentellingId))
+            const current = form.getValues()
+            if (toPayloadJson(current) !== JSON.stringify(payload)) {
+              writeDraft(draftKey(bagId, puntentelling.id), current)
+            }
+          }
           if (puntentellingId === undefined) {
             setSavedId(puntentelling.id)
             // The url now names the new puntentelling, so reloading reopens it. `replace`, so
@@ -152,14 +244,7 @@ export function useGebruikersinvoerForm(
           })
           onCalculated?.()
         },
-        onError: () => {
-          showToast({
-            title: "Opslaan mislukt",
-            description:
-              "Er is iets misgegaan bij het opslaan en berekenen. Probeer het opnieuw.",
-            severity: "error",
-          })
-        },
+        onError: () => showSaveFailedToast("Opslaan mislukt"),
       },
     )
   }
@@ -201,6 +286,10 @@ export function useGebruikersinvoerForm(
     completed,
     onSubmit,
     isSubmitting: savePuntentelling.isPending,
+    /** Input kept on the device from an earlier visit, waiting to be restored or discarded. */
+    foundDraft,
+    restoreDraft,
+    discardDraft,
     onMaakDefinitief,
     isMakingDefinitief: maakDefinitief.isPending,
     resultaat: currentSave?.resultaat,
