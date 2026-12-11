@@ -2,7 +2,8 @@ import { createContext } from "react"
 import type { ToastMessage } from "./types"
 
 export type ToastContextValue = {
-  showToast: (toast: Omit<ToastMessage, "id">) => void
+  /** Returns the toast's id, e.g. to dismiss a persistent one. */
+  showToast: (toast: Omit<ToastMessage, "id">) => string
   dismissToast: (id: string) => void
 }
 

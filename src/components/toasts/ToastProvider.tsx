@@ -30,7 +30,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
       const id = crypto.randomUUID()
       setToasts((current) => [...current, { ...toast, id, visible: true }])
 
-      if (toast.persistent || toast.action) return
+      if (toast.persistent || toast.action) return id
 
       // Start fade-out
       setTimeout(() => {
@@ -41,6 +41,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Remove completely after fade-out
       setTimeout(() => removeToast(id), TIME_TOAST_DISMISS)
+      return id
     },
     [removeToast],
   )

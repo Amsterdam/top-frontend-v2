@@ -9,7 +9,10 @@ type Props = {
   /** The payload of the last save; see useHasUnsavedChanges. */
   savedPayload?: string
   onMaakDefinitief: () => void
-  isMakingDefinitief: boolean
+  isMaakDefinitiefPending: boolean
+  /** False while unsaved input kept on the device waits to be restored or discarded: until
+   * then it's unclear which version would become definitief. */
+  showMaakDefinitief?: boolean
 }
 
 /**
@@ -23,7 +26,8 @@ export function PuntentellingHeading({
   completed,
   savedPayload,
   onMaakDefinitief,
-  isMakingDefinitief,
+  isMaakDefinitiefPending,
+  showMaakDefinitief = true,
 }: Props) {
   const hasUnsavedChanges = useHasUnsavedChanges(savedPayload)
   const isConcept = completed === false
@@ -34,13 +38,13 @@ export function PuntentellingHeading({
         <Heading level={1}>Puntentelling {adres && `(${adres})`}</Heading>
         {isConcept && <Badge label="Concept" color="orange" />}
       </Row>
-      {isConcept && (
+      {isConcept && showMaakDefinitief && (
         <Button
           type="button"
           icon={CheckMarkIcon}
           iconBefore
           onClick={onMaakDefinitief}
-          disabled={isMakingDefinitief}
+          disabled={isMaakDefinitiefPending}
           // Hidden rather than left out while there are unsaved changes: the button is taller
           // than the heading, so the row would shrink and the page jump with every change.
           // `visibility: hidden` keeps its space, but takes it out of sight, focus and the

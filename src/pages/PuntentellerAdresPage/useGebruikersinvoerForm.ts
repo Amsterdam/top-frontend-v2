@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useNavigate } from "react-router"
 import {
@@ -7,7 +7,18 @@ import {
   useSavePuntentelling,
 } from "@/api/hooks"
 import { useToast } from "@/components/toasts/useToast"
+import {
+  storedChangesKey,
+  readStoredChanges,
+  removeStoredChanges,
+  storeChanges,
+  type StoredChanges,
+} from "@/shared/storedChanges"
 import { findMissingFields } from "./helpers/findMissingFields"
+import {
+  connectionErrorDescription,
+  describeSaveError,
+} from "./helpers/saveError"
 import { mapFormValuesToPayload } from "./helpers/mapFormValuesToPayload"
 import { mapInvoerwaardenToFormValues } from "./helpers/mapInvoerwaardenToFormValues"
 import { useInitialValues } from "./helpers/useInitialValues"
@@ -38,6 +49,9 @@ const defaultValues: GebruikersinvoerFormValues = {
   bijzondere_voorziening_intercom_met_beeld: "false",
 }
 
+const toPayloadJson = (values: GebruikersinvoerFormValues) =>
+  JSON.stringify(mapFormValuesToPayload(values))
+
 type Options = {
   /** Called once the backend has saved the invoer and returned the berekening. */
   onCalculated?: () => void
@@ -59,7 +73,7 @@ export function useGebruikersinvoerForm(
   const savePuntentelling = useSavePuntentelling(bagId)
   const maakDefinitief = useMaakPuntentellingDefinitief(bagId)
   const navigate = useNavigate()
-  const { showToast } = useToast()
+  const { showToast, dismissToast } = useToast()
   // The last successful save: its payload (as JSON) to tell whether the form has changed
   // since, and its resultaat, which stays when saving again fails.
   const [lastSave, setLastSave] = useState<{
@@ -102,9 +116,56 @@ export function useGebruikersinvoerForm(
   // overwrite the (saved) WOZ-waarde with the invoerwaarden's.
   const [filledInForBagId, setFilledInForBagId] = useState<string>()
   const isFilledIn = filledInForBagId === bagId
+  // The payload the form starts from: stored changes that are no different add nothing.
+  const startPayload = useMemo(() => toPayloadJson(startValues), [startValues])
+  // Input kept on the device from an earlier visit (see storedChanges), until the user
+  // picks it up again or throws it away. The steps wait for that choice, so nothing is typed
+  // over it and the steps' effects don't take its values for changes.
+  const [storedChanges, setStoredChanges] = useState<StoredChanges>()
+  const key =
+    bagId === undefined ? undefined : storedChangesKey(bagId, puntentellingId)
   if (!isPending && !isFilledIn) {
     setFilledInForBagId(bagId)
     form.reset(startValues)
+
+    const stored = key ? readStoredChanges(key) : null
+    if (stored && toPayloadJson(stored.values) !== startPayload) {
+      setStoredChanges(stored)
+    } else if (key) {
+      removeStoredChanges(key)
+    }
+  }
+
+  // Keeps the input on the device while it differs from what was last saved (or, before the
+  // first save, from where the form started), so a failed save or going back doesn't lose it.
+  // Whether that worked, for the message when saving fails.
+  const baselinePayload = lastSave?.payload ?? startPayload
+  const areChangesStored = useRef(true)
+  useEffect(() => {
+    if (!key || !isFilledIn || storedChanges) return
+
+    return form.subscribe({
+      formState: { values: true },
+      callback: ({ values }) => {
+        if (toPayloadJson(values) === baselinePayload) {
+          removeStoredChanges(key)
+          areChangesStored.current = true
+        } else {
+          areChangesStored.current = storeChanges(key, values)
+        }
+      },
+    })
+  }, [form, key, isFilledIn, storedChanges, baselinePayload])
+
+  const restoreStoredChanges = () => {
+    if (!storedChanges) return
+    form.reset(storedChanges.values)
+    setStoredChanges(undefined)
+  }
+
+  const discardStoredChanges = () => {
+    if (key) removeStoredChanges(key)
+    setStoredChanges(undefined)
   }
 
   // A reopened puntentelling starts out saved as it stands, berekening and all, until it's
@@ -113,17 +174,46 @@ export function useGebruikersinvoerForm(
   const reopenedSave = useMemo(
     () =>
       puntentelling && {
-        payload: JSON.stringify(mapFormValuesToPayload(startValues)),
+        payload: startPayload,
         resultaat: puntentelling.punten_resultaat,
       },
-    [puntentelling, startValues],
+    [puntentelling, startPayload],
   )
   const currentSave = lastSave ?? reopenedSave
+
+  // Stays until closed: after a long wait without signal it shouldn't be gone before it's read.
+  // Only one at a time, however often saving is tried, and gone once saving works.
+  const saveFailedToastId = useRef<string>(undefined)
+  const dismissSaveFailedToast = () => {
+    if (saveFailedToastId.current) dismissToast(saveFailedToastId.current)
+    saveFailedToastId.current = undefined
+  }
+  const showSaveFailedToast = (toast: {
+    title: string
+    description: string
+  }) => {
+    dismissSaveFailedToast()
+    saveFailedToastId.current = showToast({
+      ...toast,
+      severity: "error",
+      persistent: true,
+    })
+  }
 
   const onSubmit = (values: GebruikersinvoerFormValues) => {
     // handleSubmit only validates the fields of the current step (the resultaat has none).
     if (findMissingFields(values, invoerwaarden).length > 0) {
       onMissingFields?.()
+      return
+    }
+
+    // Without a connection saving can only fail, after a long wait; the input stays on the
+    // device (see the stored changes above), so the user can save again once there's signal.
+    if (!navigator.onLine) {
+      showSaveFailedToast({
+        title: "Geen verbinding",
+        description: connectionErrorDescription(areChangesStored.current),
+      })
       return
     }
 
@@ -137,6 +227,16 @@ export function useGebruikersinvoerForm(
             resultaat: puntentelling.punten_resultaat,
           })
           setSavedCompleted(puntentelling.completed)
+          dismissSaveFailedToast()
+          // Saved, so the kept input isn't needed any more. What's been changed during the
+          // save hasn't been saved, so that's kept, under the saved puntentelling.
+          if (bagId !== undefined) {
+            removeStoredChanges(storedChangesKey(bagId, puntentellingId))
+            const current = form.getValues()
+            if (toPayloadJson(current) !== JSON.stringify(payload)) {
+              storeChanges(storedChangesKey(bagId, puntentelling.id), current)
+            }
+          }
           if (puntentellingId === undefined) {
             setSavedId(puntentelling.id)
             // The url now names the new puntentelling, so reloading reopens it. `replace`, so
@@ -152,14 +252,10 @@ export function useGebruikersinvoerForm(
           })
           onCalculated?.()
         },
-        onError: () => {
-          showToast({
-            title: "Opslaan mislukt",
-            description:
-              "Er is iets misgegaan bij het opslaan en berekenen. Probeer het opnieuw.",
-            severity: "error",
-          })
-        },
+        onError: (error) =>
+          showSaveFailedToast(
+            describeSaveError(error, areChangesStored.current),
+          ),
       },
     )
   }
@@ -201,8 +297,12 @@ export function useGebruikersinvoerForm(
     completed,
     onSubmit,
     isSubmitting: savePuntentelling.isPending,
+    /** Input kept on the device from an earlier visit, waiting to be restored or discarded. */
+    storedChanges,
+    restoreStoredChanges,
+    discardStoredChanges,
     onMaakDefinitief,
-    isMakingDefinitief: maakDefinitief.isPending,
+    isMaakDefinitiefPending: maakDefinitief.isPending,
     resultaat: currentSave?.resultaat,
     savedPayload: currentSave?.payload,
   }
