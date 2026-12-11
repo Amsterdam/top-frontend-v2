@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useApiFetch } from "@/api/useApiFetch"
 import { makeApiUrl } from "@/api/utils/makeApiUrl"
 import { queryKeys } from "@/api/queryKeys"
-import { draftKey, removeDraft } from "@/shared/puntentellingDraft"
+import { storedChangesKey, removeStoredChanges } from "@/shared/storedChanges"
 
 /** GET /puntenteller/adressen/:bagId/invoerwaarden/: the known data of the address (BAG, WOZ, EP-Online). */
 export const useAddressInvoerwaarden = (bagId?: string) => {
@@ -131,7 +131,7 @@ export const useDeletePuntentelling = (bagId?: string) => {
         queryKey: queryKeys.puntenteller.puntentelling(id),
       })
       // Unsaved input of a puntentelling that's gone can't be saved any more.
-      if (bagId !== undefined) removeDraft(draftKey(bagId, id))
+      if (bagId !== undefined) removeStoredChanges(storedChangesKey(bagId, id))
       // `exact` leaves the invoerwaarden, which sit under the same address key, alone.
       return queryClient.invalidateQueries({
         queryKey: queryKeys.puntenteller.adres(bagId ?? ""),

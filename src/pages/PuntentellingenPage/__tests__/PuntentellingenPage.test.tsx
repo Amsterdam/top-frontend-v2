@@ -9,7 +9,7 @@ import {
 import dayjs from "dayjs"
 import "dayjs/locale/nl"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { draftKey, writeDraft } from "@/shared/puntentellingDraft"
+import { storedChangesKey, storeChanges } from "@/shared/storedChanges"
 import PuntentellingenPage from "../PuntentellingenPage"
 
 // The app sets the Dutch locale in App.tsx, which these tests don't render.
@@ -354,22 +354,22 @@ describe("PuntentellingenPage", () => {
 
       expect(
         screen.queryByRole("heading", {
-          name: "Niet-opgeslagen invoer op deze telefoon",
+          name: "Niet-opgeslagen wijzigingen op dit apparaat",
         }),
       ).toBeNull()
     })
 
     it("links to the puntentellingen with kept input, of this address only", () => {
       vi.useFakeTimers({ now: new Date("2026-12-08T14:32:00") })
-      writeDraft(draftKey("abc123"), VALUES)
-      writeDraft(draftKey("abc123", 2), VALUES)
-      writeDraft(draftKey("ander-adres"), VALUES)
+      storeChanges(storedChangesKey("abc123"), VALUES)
+      storeChanges(storedChangesKey("abc123", 2), VALUES)
+      storeChanges(storedChangesKey("ander-adres"), VALUES)
       mockLocation.search = "?dummydata=socialehuur"
       render(<PuntentellingenPage />)
 
       const alert = screen
         .getByRole("heading", {
-          name: "Niet-opgeslagen invoer op deze telefoon",
+          name: "Niet-opgeslagen wijzigingen op dit apparaat",
         })
         .closest(".ams-alert") as HTMLElement
       const links = within(alert).getAllByRole("link")
@@ -382,8 +382,8 @@ describe("PuntentellingenPage", () => {
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual([
-        "Nieuwe puntentelling (laatst gewijzigd op 8 dec 2026 om 14:32)",
-        "Bestaande puntentelling (laatst gewijzigd op 8 dec 2026 om 14:32)",
+        "Nieuwe puntentelling, laatst gewijzigd op 8 dec 2026 om 14:32",
+        "Bestaande puntentelling, laatst gewijzigd op 8 dec 2026 om 14:32",
       ])
 
       fireEvent.click(links[0])

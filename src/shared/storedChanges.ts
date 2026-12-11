@@ -5,62 +5,62 @@
  * alone. The user picks it up again (or throws it away) when reopening the puntentelling.
  */
 
-const PREFIX = "top-puntentelling-concept:"
+const PREFIX = "top-puntentelling-wijzigingen:"
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 
-export type PuntentellingDraft = {
+export type StoredChanges = {
   /** ISO timestamp of the last change. */
   savedAt: string
   values: GebruikersinvoerFormValues
 }
 
-/** The draft of a saved puntentelling, or of a new one for the address (no id). */
-export const draftKey = (bagId: string, puntentellingId?: number) =>
+/** The stored changes of a saved puntentelling, or of a new one for the address (no id). */
+export const storedChangesKey = (bagId: string, puntentellingId?: number) =>
   `${PREFIX}${bagId}:${puntentellingId ?? "nieuw"}`
 
-const isDraft = (value: unknown): value is PuntentellingDraft =>
+const isStoredChanges = (value: unknown): value is StoredChanges =>
   typeof value === "object" &&
   value !== null &&
-  typeof (value as PuntentellingDraft).savedAt === "string" &&
-  typeof (value as PuntentellingDraft).values === "object" &&
-  (value as PuntentellingDraft).values !== null
+  typeof (value as StoredChanges).savedAt === "string" &&
+  typeof (value as StoredChanges).values === "object" &&
+  (value as StoredChanges).values !== null
 
-const isExpired = ({ savedAt }: PuntentellingDraft, now = Date.now()) =>
+const isExpired = ({ savedAt }: StoredChanges, now = Date.now()) =>
   !(now - new Date(savedAt).getTime() < MAX_AGE_MS)
 
-/** The key's draft; none when there is none, it can't be read or it's expired (then removed). */
-export function readDraft(key: string): PuntentellingDraft | null {
+/** The key's stored changes; none when there is none, it can't be read or it's expired (then removed). */
+export function readStoredChanges(key: string): StoredChanges | null {
   try {
     const raw = window.localStorage.getItem(key)
     if (raw === null) return null
 
-    const draft: unknown = JSON.parse(raw)
-    if (isDraft(draft) && !isExpired(draft)) return draft
+    const stored: unknown = JSON.parse(raw)
+    if (isStoredChanges(stored) && !isExpired(stored)) return stored
   } catch {
     // Unreadable (storage blocked, invalid JSON): treated as none, and removed below.
   }
-  removeDraft(key)
+  removeStoredChanges(key)
   return null
 }
 
 /** Whether it was stored: storage can be full or blocked (e.g. private browsing). */
-export function writeDraft(
+export function storeChanges(
   key: string,
   values: GebruikersinvoerFormValues,
 ): boolean {
   try {
-    const draft: PuntentellingDraft = {
+    const stored: StoredChanges = {
       savedAt: new Date().toISOString(),
       values,
     }
-    window.localStorage.setItem(key, JSON.stringify(draft))
+    window.localStorage.setItem(key, JSON.stringify(stored))
     return true
   } catch {
     return false
   }
 }
 
-export function removeDraft(key: string) {
+export function removeStoredChanges(key: string) {
   try {
     window.localStorage.removeItem(key)
   } catch {
@@ -68,7 +68,7 @@ export function removeDraft(key: string) {
   }
 }
 
-const draftKeys = () => {
+const storedChangesKeys = () => {
   try {
     return Object.keys(window.localStorage).filter((key) =>
       key.startsWith(PREFIX),
@@ -78,20 +78,20 @@ const draftKeys = () => {
   }
 }
 
-/** The address's drafts, newest first: undefined puntentellingId for a new puntentelling. */
-export function listDrafts(bagId: string) {
+/** The address's stored changes, newest first: undefined puntentellingId for a new puntentelling. */
+export function listStoredChanges(bagId: string) {
   const prefix = `${PREFIX}${bagId}:`
-  return draftKeys()
+  return storedChangesKeys()
     .filter((key) => key.startsWith(prefix))
     .flatMap((key) => {
-      const draft = readDraft(key)
-      if (!draft) return []
+      const stored = readStoredChanges(key)
+      if (!stored) return []
 
       const id = key.slice(prefix.length)
       return [
         {
           puntentellingId: id === "nieuw" ? undefined : Number(id),
-          savedAt: draft.savedAt,
+          savedAt: stored.savedAt,
         },
       ]
     })
@@ -99,6 +99,6 @@ export function listDrafts(bagId: string) {
 }
 
 /** On logout: nothing of the puntentellingen stays behind on a shared device. */
-export function removeAllDrafts() {
-  draftKeys().forEach(removeDraft)
+export function removeAllStoredChanges() {
+  storedChangesKeys().forEach(removeStoredChanges)
 }

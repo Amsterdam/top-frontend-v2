@@ -8,12 +8,12 @@ import {
 } from "@/api/hooks"
 import { useToast } from "@/components/toasts/useToast"
 import {
-  draftKey,
-  readDraft,
-  removeDraft,
-  writeDraft,
-  type PuntentellingDraft,
-} from "@/shared/puntentellingDraft"
+  storedChangesKey,
+  readStoredChanges,
+  removeStoredChanges,
+  storeChanges,
+  type StoredChanges,
+} from "@/shared/storedChanges"
 import { findMissingFields } from "./helpers/findMissingFields"
 import { mapFormValuesToPayload } from "./helpers/mapFormValuesToPayload"
 import { mapInvoerwaardenToFormValues } from "./helpers/mapInvoerwaardenToFormValues"
@@ -112,22 +112,23 @@ export function useGebruikersinvoerForm(
   // overwrite the (saved) WOZ-waarde with the invoerwaarden's.
   const [filledInForBagId, setFilledInForBagId] = useState<string>()
   const isFilledIn = filledInForBagId === bagId
-  // The payload the form starts from: a draft that's no different adds nothing.
+  // The payload the form starts from: stored changes that are no different add nothing.
   const startPayload = useMemo(() => toPayloadJson(startValues), [startValues])
-  // Input kept on the device from an earlier visit (see puntentellingDraft), until the user
+  // Input kept on the device from an earlier visit (see storedChanges), until the user
   // picks it up again or throws it away. The steps wait for that choice, so nothing is typed
   // over it and the steps' effects don't take its values for changes.
-  const [foundDraft, setFoundDraft] = useState<PuntentellingDraft>()
-  const key = bagId === undefined ? undefined : draftKey(bagId, puntentellingId)
+  const [storedChanges, setStoredChanges] = useState<StoredChanges>()
+  const key =
+    bagId === undefined ? undefined : storedChangesKey(bagId, puntentellingId)
   if (!isPending && !isFilledIn) {
     setFilledInForBagId(bagId)
     form.reset(startValues)
 
-    const draft = key ? readDraft(key) : null
-    if (draft && toPayloadJson(draft.values) !== startPayload) {
-      setFoundDraft(draft)
+    const stored = key ? readStoredChanges(key) : null
+    if (stored && toPayloadJson(stored.values) !== startPayload) {
+      setStoredChanges(stored)
     } else if (key) {
-      removeDraft(key)
+      removeStoredChanges(key)
     }
   }
 
@@ -135,32 +136,32 @@ export function useGebruikersinvoerForm(
   // first save, from where the form started), so a failed save or going back doesn't lose it.
   // Whether that worked, for the message when saving fails.
   const baselinePayload = lastSave?.payload ?? startPayload
-  const isDraftStored = useRef(true)
+  const areChangesStored = useRef(true)
   useEffect(() => {
-    if (!key || !isFilledIn || foundDraft) return
+    if (!key || !isFilledIn || storedChanges) return
 
     return form.subscribe({
       formState: { values: true },
       callback: ({ values }) => {
         if (toPayloadJson(values) === baselinePayload) {
-          removeDraft(key)
-          isDraftStored.current = true
+          removeStoredChanges(key)
+          areChangesStored.current = true
         } else {
-          isDraftStored.current = writeDraft(key, values)
+          areChangesStored.current = storeChanges(key, values)
         }
       },
     })
-  }, [form, key, isFilledIn, foundDraft, baselinePayload])
+  }, [form, key, isFilledIn, storedChanges, baselinePayload])
 
-  const restoreDraft = () => {
-    if (!foundDraft) return
-    form.reset(foundDraft.values)
-    setFoundDraft(undefined)
+  const restoreStoredChanges = () => {
+    if (!storedChanges) return
+    form.reset(storedChanges.values)
+    setStoredChanges(undefined)
   }
 
-  const discardDraft = () => {
-    if (key) removeDraft(key)
-    setFoundDraft(undefined)
+  const discardStoredChanges = () => {
+    if (key) removeStoredChanges(key)
+    setStoredChanges(undefined)
   }
 
   // A reopened puntentelling starts out saved as it stands, berekening and all, until it's
@@ -187,7 +188,7 @@ export function useGebruikersinvoerForm(
     dismissSaveFailedToast()
     saveFailedToastId.current = showToast({
       title,
-      description: isDraftStored.current
+      description: areChangesStored.current
         ? "De puntentelling is niet opgeslagen. Je invoer is bewaard op deze telefoon. Probeer het opnieuw zodra je bereik hebt."
         : "De puntentelling is niet opgeslagen. Ga niet terug en sluit de app niet, want dan ben je je invoer kwijt. Probeer het opnieuw zodra je bereik hebt.",
       severity: "error",
@@ -203,7 +204,7 @@ export function useGebruikersinvoerForm(
     }
 
     // Without a connection saving can only fail, after a long wait; the input stays on the
-    // device (see the draft above), so the user can save again once there's signal.
+    // device (see the stored changes above), so the user can save again once there's signal.
     if (!navigator.onLine) {
       showSaveFailedToast("Geen verbinding")
       return
@@ -223,10 +224,10 @@ export function useGebruikersinvoerForm(
           // Saved, so the kept input isn't needed any more. What's been changed during the
           // save hasn't been saved, so that's kept, under the saved puntentelling.
           if (bagId !== undefined) {
-            removeDraft(draftKey(bagId, puntentellingId))
+            removeStoredChanges(storedChangesKey(bagId, puntentellingId))
             const current = form.getValues()
             if (toPayloadJson(current) !== JSON.stringify(payload)) {
-              writeDraft(draftKey(bagId, puntentelling.id), current)
+              storeChanges(storedChangesKey(bagId, puntentelling.id), current)
             }
           }
           if (puntentellingId === undefined) {
@@ -287,11 +288,11 @@ export function useGebruikersinvoerForm(
     onSubmit,
     isSubmitting: savePuntentelling.isPending,
     /** Input kept on the device from an earlier visit, waiting to be restored or discarded. */
-    foundDraft,
-    restoreDraft,
-    discardDraft,
+    storedChanges,
+    restoreStoredChanges,
+    discardStoredChanges,
     onMaakDefinitief,
-    isMakingDefinitief: maakDefinitief.isPending,
+    isMaakDefinitiefPending: maakDefinitief.isPending,
     resultaat: currentSave?.resultaat,
     savedPayload: currentSave?.payload,
   }

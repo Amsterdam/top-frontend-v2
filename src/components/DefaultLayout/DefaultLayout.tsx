@@ -23,7 +23,7 @@ import { usePermissions } from "@/api/hooks"
 import { env } from "@/config/env"
 import { isAcceptanceOrLocalEnvironment } from "@/config/isAcceptanceOrLocalEnvironment"
 import { useOnlineStatus, useRedirectFromState } from "@/hooks"
-import { removeAllDrafts } from "@/shared/puntentellingDraft"
+import { removeAllStoredChanges } from "@/shared/storedChanges"
 import {
   APP_PERMISSIONS,
   hasRequiredPermissions,
@@ -77,7 +77,7 @@ export function DefaultLayout() {
 
   // Unsaved puntentelling input kept on the device mustn't stay behind for the next user.
   const logout = () => {
-    removeAllDrafts()
+    removeAllStoredChanges()
     void auth.signoutRedirect()
   }
 

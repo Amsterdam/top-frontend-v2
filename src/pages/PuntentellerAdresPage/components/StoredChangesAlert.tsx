@@ -1,11 +1,11 @@
 import { Alert, Button, Paragraph, Row } from "@amsterdam/design-system-react"
 import { DeleteIcon, HistoryIcon } from "@amsterdam/design-system-react-icons"
 import { formatDate } from "@/shared/dateFormatters"
-import type { PuntentellingDraft } from "@/shared/puntentellingDraft"
+import type { StoredChanges } from "@/shared/storedChanges"
 
 type Props = {
-  draft: PuntentellingDraft
-  /** Whether the draft is of a saved puntentelling, rather than a new one. */
+  storedChanges: StoredChanges
+  /** Whether the changes are of a saved puntentelling, rather than a new one. */
   isSaved: boolean
   onRestore: () => void
   onDiscard: () => void
@@ -16,27 +16,27 @@ type Props = {
  * because saving failed without signal. The user picks it up again or throws it away before
  * the form opens.
  */
-export function FoundDraftAlert({
-  draft,
+export function StoredChangesAlert({
+  storedChanges,
   isSaved,
   onRestore,
   onDiscard,
 }: Props) {
   return (
     <Alert
-      heading="Niet-opgeslagen invoer gevonden"
+      heading="Niet-opgeslagen wijzigingen gevonden"
       headingLevel={2}
       severity="warning"
     >
       <Paragraph>
-        Op deze telefoon staat invoer voor deze puntentelling die nog niet is
-        opgeslagen (laatst gewijzigd op{" "}
-        {formatDate(draft.savedAt, "D MMM YYYY [om] HH:mm")}).
+        Op deze telefoon staan wijzigingen voor deze puntentelling die nog niet
+        zijn opgeslagen. De laatste wijziging was op{" "}
+        {formatDate(storedChanges.savedAt, "D MMM YYYY [om] HH:mm")}.
       </Paragraph>
       <Paragraph className="ams-mb-m">
         {isSaved
-          ? "Kies Weggooien om verder te gaan met de laatst opgeslagen versie."
-          : "Kies Weggooien om opnieuw te beginnen."}
+          ? "Kies Herstellen om verder te gaan met deze wijzigingen. Kies Weggooien om terug te gaan naar de laatst opgeslagen versie."
+          : "Kies Herstellen om verder te gaan met deze wijzigingen. Kies Weggooien om opnieuw te beginnen."}
       </Paragraph>
       {/* A Row rather than an ActionGroup, whose buttons grow to fill the alert's width. */}
       <Row wrap>

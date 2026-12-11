@@ -12,7 +12,7 @@ import {
   type UseFormReturn,
 } from "react-hook-form"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { draftKey, readDraft } from "@/shared/puntentellingDraft"
+import { storedChangesKey, readStoredChanges } from "@/shared/storedChanges"
 import PuntentellerAdresPage from "../PuntentellerAdresPage"
 
 const mockParams = { bagId: "abc123" }
@@ -195,7 +195,7 @@ vi.mock("../StepResultaat/StepResultaat", () => ({
 describe("PuntentellerAdresPage", () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    // The input kept on the device (puntentellingDraft) mustn't carry over between tests.
+    // The input kept on the device (storedChanges) mustn't carry over between tests.
     window.localStorage.clear()
     mockUseAddressInvoerwaarden.mockReturnValue({
       data: DUMMY_INVOERWAARDEN,
@@ -770,7 +770,7 @@ describe("PuntentellerAdresPage", () => {
   })
 
   describe("invoer bewaren op de telefoon", () => {
-    const NIEUW_KEY = draftKey("abc123")
+    const NIEUW_KEY = storedChangesKey("abc123")
     const save = async () => {
       fireEvent.click(
         await screen.findByRole("link", { name: "Bijzonderheden" }),
@@ -785,8 +785,8 @@ describe("PuntentellerAdresPage", () => {
       fireEvent.click(
         screen.getByRole("button", { name: `Bouwjaar ${bouwjaar}` }),
       )
-    /** Leaves a draft with bouwjaar 1990 behind, as after a failed save and going back. */
-    const leaveDraft = async () => {
+    /** Leaves stored changes with bouwjaar 1990 behind, as after a failed save and going back. */
+    const leaveStoredChanges = async () => {
       render(<PuntentellerAdresPage />)
       await screen.findByText("Stap woninggegevens")
       changeBouwjaar(1990)
@@ -805,22 +805,22 @@ describe("PuntentellerAdresPage", () => {
       await screen.findByText("Stap woninggegevens")
       // The form starts with the invoerwaarden's bouwjaar.
       expect(lastMountedValues().bouwjaar).toBe(1970)
-      expect(readDraft(NIEUW_KEY)).toBeNull()
+      expect(readStoredChanges(NIEUW_KEY)).toBeNull()
 
       changeBouwjaar(1990)
-      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+      expect(readStoredChanges(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
 
       changeBouwjaar(1970)
-      expect(readDraft(NIEUW_KEY)).toBeNull()
+      expect(readStoredChanges(NIEUW_KEY)).toBeNull()
     })
 
     it("offers the kept input before the form opens, and restores it", async () => {
-      await leaveDraft()
+      await leaveStoredChanges()
 
       render(<PuntentellerAdresPage />)
 
       expect(
-        await screen.findByText("Niet-opgeslagen invoer gevonden"),
+        await screen.findByText("Niet-opgeslagen wijzigingen gevonden"),
       ).toBeDefined()
       expect(
         screen.getByText(/Kies Weggooien om opnieuw te beginnen/),
@@ -831,19 +831,21 @@ describe("PuntentellerAdresPage", () => {
 
       expect(await screen.findByText("Stap woninggegevens")).toBeDefined()
       expect(lastMountedValues().bouwjaar).toBe(1990)
-      expect(screen.queryByText("Niet-opgeslagen invoer gevonden")).toBeNull()
-      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+      expect(
+        screen.queryByText("Niet-opgeslagen wijzigingen gevonden"),
+      ).toBeNull()
+      expect(readStoredChanges(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
     })
 
     it("throws the kept input away and starts over", async () => {
-      await leaveDraft()
+      await leaveStoredChanges()
 
       render(<PuntentellerAdresPage />)
       fireEvent.click(await screen.findByRole("button", { name: "Weggooien" }))
 
       expect(await screen.findByText("Stap woninggegevens")).toBeDefined()
       expect(lastMountedValues().bouwjaar).toBe(1970)
-      expect(readDraft(NIEUW_KEY)).toBeNull()
+      expect(readStoredChanges(NIEUW_KEY)).toBeNull()
     })
 
     it("offers the kept input of a saved puntentelling under its own id", async () => {
@@ -853,16 +855,29 @@ describe("PuntentellerAdresPage", () => {
         isPending: false,
         isError: false,
       })
-      await leaveDraft()
-      expect(readDraft(draftKey("abc123", 1))?.values.bouwjaar).toBe(1990)
-      expect(readDraft(NIEUW_KEY)).toBeNull()
+      await leaveStoredChanges()
+      expect(
+        readStoredChanges(storedChangesKey("abc123", 1))?.values.bouwjaar,
+      ).toBe(1990)
+      expect(readStoredChanges(NIEUW_KEY)).toBeNull()
 
       render(<PuntentellerAdresPage />)
 
       expect(
         await screen.findByText(
-          /Kies Weggooien om verder te gaan met de laatst opgeslagen versie/,
+          /Kies Weggooien om terug te gaan naar de laatst opgeslagen versie/,
         ),
+      ).toBeDefined()
+      // Until the choice is made, it's unclear which version would become definitief.
+      expect(screen.getByText("Concept")).toBeDefined()
+      expect(
+        screen.queryByRole("button", { name: "Maak definitief" }),
+      ).toBeNull()
+
+      fireEvent.click(screen.getByRole("button", { name: "Weggooien" }))
+
+      expect(
+        await screen.findByRole("button", { name: "Maak definitief" }),
       ).toBeDefined()
     })
 
@@ -880,8 +895,8 @@ describe("PuntentellerAdresPage", () => {
       await save()
 
       await screen.findByText("Stap resultaat")
-      expect(readDraft(NIEUW_KEY)).toBeNull()
-      expect(readDraft(draftKey("abc123", 1))).toBeNull()
+      expect(readStoredChanges(NIEUW_KEY)).toBeNull()
+      expect(readStoredChanges(storedChangesKey("abc123", 1))).toBeNull()
     })
 
     it("keeps the input when saving fails, and says so until closed", async () => {
@@ -906,7 +921,7 @@ describe("PuntentellerAdresPage", () => {
           }),
         ),
       )
-      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+      expect(readStoredChanges(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
     })
 
     it("shows one message however often saving fails, and closes it once saving works", async () => {
@@ -986,7 +1001,7 @@ describe("PuntentellerAdresPage", () => {
         ),
       )
       expect(mockMutate).not.toHaveBeenCalled()
-      expect(readDraft(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
+      expect(readStoredChanges(NIEUW_KEY)?.values.bouwjaar).toBe(1990)
     })
   })
 

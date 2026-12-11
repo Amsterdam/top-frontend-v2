@@ -6,33 +6,39 @@ import {
 } from "@amsterdam/design-system-react"
 import { useNavigate } from "react-router"
 import { formatDate } from "@/shared/dateFormatters"
-import type { listDrafts } from "@/shared/puntentellingDraft"
+import type { listStoredChanges } from "@/shared/storedChanges"
 
 type Props = {
   bagId: string
-  drafts: ReturnType<typeof listDrafts>
+  storedChanges: ReturnType<typeof listStoredChanges>
   /** Passed on to a new puntentelling, like the Nieuwe puntentelling button does. */
   search: string
 }
 
 /**
  * The address's puntentellingen with input kept on this device that wasn't saved (see
- * puntentellingDraft), e.g. after saving failed without signal, so they're easy to find again.
+ * storedChanges), e.g. after saving failed without signal, so they're easy to find again.
  */
-export function DraftsAlert({ bagId, drafts, search }: Props) {
+export function StoredChangesListAlert({
+  bagId,
+  storedChanges,
+  search,
+}: Props) {
   const navigate = useNavigate()
 
   return (
     <Alert
-      heading="Niet-opgeslagen invoer op deze telefoon"
+      heading="Niet-opgeslagen wijzigingen op dit apparaat"
       headingLevel={2}
       severity="warning"
     >
       <Paragraph className="ams-mb-s">
-        Open de puntentelling om de invoer te herstellen en op te slaan.
+        {storedChanges.length === 1
+          ? "Deze puntentelling heeft wijzigingen die nog niet zijn opgeslagen. Open de puntentelling om de wijzigingen te herstellen en op te slaan."
+          : "Deze puntentellingen hebben wijzigingen die nog niet zijn opgeslagen. Open een puntentelling om de wijzigingen te herstellen en op te slaan."}
       </Paragraph>
       <UnorderedList>
-        {drafts.map(({ puntentellingId, savedAt }) => {
+        {storedChanges.map(({ puntentellingId, savedAt }) => {
           const href =
             puntentellingId === undefined
               ? `/puntenteller/${bagId}/nieuw${search}`
@@ -49,9 +55,9 @@ export function DraftsAlert({ bagId, drafts, search }: Props) {
                 {puntentellingId === undefined
                   ? "Nieuwe puntentelling"
                   : "Bestaande puntentelling"}
-              </Link>{" "}
-              (laatst gewijzigd op{" "}
-              {formatDate(savedAt, "D MMM YYYY [om] HH:mm")})
+              </Link>
+              , laatst gewijzigd op{" "}
+              {formatDate(savedAt, "D MMM YYYY [om] HH:mm")}
             </UnorderedList.Item>
           )
         })}

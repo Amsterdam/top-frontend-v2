@@ -22,7 +22,7 @@ import { AmsterdamCrossSpinner } from "@/components"
 import type { MissingField } from "./helpers/findMissingFields"
 import { useGebruikersinvoerForm } from "./useGebruikersinvoerForm"
 import { PuntentellingHeading } from "./components/PuntentellingHeading"
-import { FoundDraftAlert } from "./components/FoundDraftAlert"
+import { StoredChangesAlert } from "./components/StoredChangesAlert"
 import { UnsavedChangesAlert } from "./components/UnsavedChangesAlert"
 import { UnsavedChangesMarker } from "./components/UnsavedChangesMarker"
 import { StepWoninggegevens } from "./StepWoninggegevens/StepWoninggegevens"
@@ -63,12 +63,12 @@ export default function PuntentellerAdresPage() {
     onSubmit,
     isSubmitting,
     onMaakDefinitief,
-    isMakingDefinitief,
+    isMaakDefinitiefPending,
     resultaat,
     savedPayload,
-    foundDraft,
-    restoreDraft,
-    discardDraft,
+    storedChanges,
+    restoreStoredChanges,
+    discardStoredChanges,
   } = useGebruikersinvoerForm(bagId, {
     onCalculated: () => setCurrentStep(RESULTAAT_STEP),
     // Saving is tried from the bijzonderheden-stap or the resultaat-stap; the missing fields
@@ -192,17 +192,18 @@ export default function PuntentellerAdresPage() {
             completed={completed}
             savedPayload={savedPayload}
             onMaakDefinitief={onMaakDefinitief}
-            isMakingDefinitief={isMakingDefinitief}
+            isMaakDefinitiefPending={isMaakDefinitiefPending}
+            showMaakDefinitief={!storedChanges}
           />
         </Grid.Cell>
 
-        {foundDraft ? (
+        {storedChanges ? (
           <Grid.Cell span="all" appearance="transparent">
-            <FoundDraftAlert
-              draft={foundDraft}
+            <StoredChangesAlert
+              storedChanges={storedChanges}
               isSaved={puntentellingId !== undefined}
-              onRestore={restoreDraft}
-              onDiscard={discardDraft}
+              onRestore={restoreStoredChanges}
+              onDiscard={discardStoredChanges}
             />
           </Grid.Cell>
         ) : (
