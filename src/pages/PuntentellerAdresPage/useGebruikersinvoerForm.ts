@@ -15,6 +15,10 @@ import {
   type StoredChanges,
 } from "@/shared/storedChanges"
 import { findMissingFields } from "./helpers/findMissingFields"
+import {
+  connectionErrorDescription,
+  describeSaveError,
+} from "./helpers/saveError"
 import { mapFormValuesToPayload } from "./helpers/mapFormValuesToPayload"
 import { mapInvoerwaardenToFormValues } from "./helpers/mapInvoerwaardenToFormValues"
 import { useInitialValues } from "./helpers/useInitialValues"
@@ -184,13 +188,13 @@ export function useGebruikersinvoerForm(
     if (saveFailedToastId.current) dismissToast(saveFailedToastId.current)
     saveFailedToastId.current = undefined
   }
-  const showSaveFailedToast = (title: string) => {
+  const showSaveFailedToast = (toast: {
+    title: string
+    description: string
+  }) => {
     dismissSaveFailedToast()
     saveFailedToastId.current = showToast({
-      title,
-      description: areChangesStored.current
-        ? "De puntentelling is niet opgeslagen. Je invoer is bewaard op deze telefoon. Probeer het opnieuw zodra je bereik hebt."
-        : "De puntentelling is niet opgeslagen. Ga niet terug en sluit de app niet, want dan ben je je invoer kwijt. Probeer het opnieuw zodra je bereik hebt.",
+      ...toast,
       severity: "error",
       persistent: true,
     })
@@ -206,7 +210,10 @@ export function useGebruikersinvoerForm(
     // Without a connection saving can only fail, after a long wait; the input stays on the
     // device (see the stored changes above), so the user can save again once there's signal.
     if (!navigator.onLine) {
-      showSaveFailedToast("Geen verbinding")
+      showSaveFailedToast({
+        title: "Geen verbinding",
+        description: connectionErrorDescription(areChangesStored.current),
+      })
       return
     }
 
@@ -245,7 +252,10 @@ export function useGebruikersinvoerForm(
           })
           onCalculated?.()
         },
-        onError: () => showSaveFailedToast("Opslaan mislukt"),
+        onError: (error) =>
+          showSaveFailedToast(
+            describeSaveError(error, areChangesStored.current),
+          ),
       },
     )
   }
