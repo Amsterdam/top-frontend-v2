@@ -5,8 +5,8 @@ import { resolve } from "path"
 
 // https://vite.dev/config/
 export default defineConfig({
-  css: {
-    devSourcemap: true,
+  dev: {
+    sourcemap: { css: true },
   },
   plugins: [
     react(),

@@ -22,6 +22,7 @@ import { AmsterdamCrossSpinner } from "@/components"
 import type { MissingField } from "./helpers/findMissingFields"
 import { useGebruikersinvoerForm } from "./useGebruikersinvoerForm"
 import { PuntentellingHeading } from "./components/PuntentellingHeading"
+import { StoredChangesAlert } from "./components/StoredChangesAlert"
 import { UnsavedChangesAlert } from "./components/UnsavedChangesAlert"
 import { UnsavedChangesMarker } from "./components/UnsavedChangesMarker"
 import { StepWoninggegevens } from "./StepWoninggegevens/StepWoninggegevens"
@@ -62,9 +63,12 @@ export default function PuntentellerAdresPage() {
     onSubmit,
     isSubmitting,
     onMaakDefinitief,
-    isMakingDefinitief,
+    isMaakDefinitiefPending,
     resultaat,
     savedPayload,
+    storedChanges,
+    restoreStoredChanges,
+    discardStoredChanges,
   } = useGebruikersinvoerForm(bagId, {
     onCalculated: () => setCurrentStep(RESULTAAT_STEP),
     // Saving is tried from the bijzonderheden-stap or the resultaat-stap; the missing fields
@@ -188,61 +192,75 @@ export default function PuntentellerAdresPage() {
             completed={completed}
             savedPayload={savedPayload}
             onMaakDefinitief={onMaakDefinitief}
-            isMakingDefinitief={isMakingDefinitief}
+            isMaakDefinitiefPending={isMaakDefinitiefPending}
+            showMaakDefinitief={!storedChanges}
           />
         </Grid.Cell>
 
-        {isError && (
+        {storedChanges ? (
           <Grid.Cell span="all" appearance="transparent">
-            <Alert
-              heading="Woninggegevens niet automatisch opgehaald"
-              headingLevel={2}
-              severity="warning"
-            >
-              <Paragraph>
-                De gegevens voor dit adres konden niet worden opgehaald. Je kunt
-                de puntentelling wel maken door de ontbrekende gegevens zelf in
-                te vullen.
-              </Paragraph>
-            </Alert>
+            <StoredChangesAlert
+              storedChanges={storedChanges}
+              isSaved={puntentellingId !== undefined}
+              onRestore={restoreStoredChanges}
+              onDiscard={discardStoredChanges}
+            />
           </Grid.Cell>
-        )}
-
-        <Grid.Cell appearance="flush" span="all">
-          <TabNavigation accessibleName="Subnavigatie voor dit project">
-            <TabNavigation.List>
-              {TAB_ITEMS.map(({ title, icon }, step) => (
-                <TabNavigation.Link
-                  aria-current={currentStep === step ? "page" : undefined}
-                  href="#"
-                  icon={icon}
-                  key={title}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    setCurrentStep(step)
-                  }}
+        ) : (
+          <>
+            {isError && (
+              <Grid.Cell span="all" appearance="transparent">
+                <Alert
+                  heading="Woninggegevens niet automatisch opgehaald"
+                  headingLevel={2}
+                  severity="warning"
                 >
-                  {title}
-                  {step === RESULTAAT_STEP && (
-                    <UnsavedChangesMarker savedPayload={savedPayload} />
-                  )}
-                </TabNavigation.Link>
-              ))}
-            </TabNavigation.List>
-          </TabNavigation>
-        </Grid.Cell>
+                  <Paragraph>
+                    De gegevens voor dit adres konden niet worden opgehaald. Je
+                    kunt de puntentelling wel maken door de ontbrekende gegevens
+                    zelf in te vullen.
+                  </Paragraph>
+                </Alert>
+              </Grid.Cell>
+            )}
 
-        {/* Only where the punten are shown; the bijzonderheden-stap says it in its submit
+            <Grid.Cell appearance="flush" span="all">
+              <TabNavigation accessibleName="Subnavigatie voor dit project">
+                <TabNavigation.List>
+                  {TAB_ITEMS.map(({ title, icon }, step) => (
+                    <TabNavigation.Link
+                      aria-current={currentStep === step ? "page" : undefined}
+                      href="#"
+                      icon={icon}
+                      key={title}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        setCurrentStep(step)
+                      }}
+                    >
+                      {title}
+                      {step === RESULTAAT_STEP && (
+                        <UnsavedChangesMarker savedPayload={savedPayload} />
+                      )}
+                    </TabNavigation.Link>
+                  ))}
+                </TabNavigation.List>
+              </TabNavigation>
+            </Grid.Cell>
+
+            {/* Only where the punten are shown; the bijzonderheden-stap says it in its submit
             button. */}
-        {currentStep === RESULTAAT_STEP && (
-          <UnsavedChangesAlert
-            savedPayload={savedPayload}
-            isSubmitting={isSubmitting}
-            invoerwaarden={invoerwaarden}
-          />
-        )}
+            {currentStep === RESULTAAT_STEP && (
+              <UnsavedChangesAlert
+                savedPayload={savedPayload}
+                isSubmitting={isSubmitting}
+                invoerwaarden={invoerwaarden}
+              />
+            )}
 
-        {steps[currentStep]}
+            {steps[currentStep]}
+          </>
+        )}
       </Grid>
     </FormProvider>
   )
