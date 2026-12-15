@@ -1,11 +1,16 @@
 import { useEffect, useRef } from "react"
 import { useFormContext, useWatch } from "react-hook-form"
-import { Grid, Heading, type GridColumnNumbers } from "@amsterdam/design-system-react"
+import {
+  Grid,
+  Heading,
+  type GridColumnNumbers,
+} from "@amsterdam/design-system-react"
 import {
   RadioControl,
   SelectControl,
   TextInputControl,
 } from "@amsterdam/ee-ads-rhf"
+import { DecimalInputControl } from "../components/DecimalInputControl"
 import { StepActions } from "../components/StepActions"
 import { StepInvalidFormAlert } from "../components/StepInvalidFormAlert"
 import { REQUIRED_MESSAGES } from "../fieldDefinitions"
@@ -14,7 +19,11 @@ import {
   sortWozWaardenByPeildatum,
 } from "../helpers/mapInvoerwaardenToFormValues"
 import { EnergielabelSummary } from "./EnergielabelSummary"
-import { toNumber } from "../helpers/oppervlakte"
+import {
+  decimalError,
+  huurprijsError,
+  wholeNumberError,
+} from "../helpers/decimal"
 
 const DEFAULT_SPAN: GridColumnNumbers = { narrow: 4, medium: 4, wide: 4 }
 
@@ -108,7 +117,10 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
       <StepInvalidFormAlert fieldNames={FIELD_NAMES} />
 
       <Grid.Cell span="all">
-        <Grid gapVertical="large"  className="align-items-end grid-in-cell ams-mb-m">
+        <Grid
+          gapVertical="large"
+          className="align-items-end grid-in-cell ams-mb-m"
+        >
           <Grid.Cell span="all" appearance="transparent">
             <Heading level={2}>Over de woning</Heading>
           </Grid.Cell>
@@ -128,18 +140,14 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
               inFieldSet
             />
           </Grid.Cell>
-          <Grid.Cell
-            span={DEFAULT_SPAN}
-            appearance="transparent"
-          >
+          <Grid.Cell span={DEFAULT_SPAN} appearance="transparent">
             <TextInputControl<GebruikersinvoerFormValues>
               label="WOZ-waarde (€)"
               name="woz_waarde"
-              attributes={{ type: "number", min: 0, step: 1 }}
+              inputMode="numeric"
               registerOptions={{
-                valueAsNumber: true,
                 required: REQUIRED_MESSAGES.woz_waarde,
-                min: 0,
+                validate: (value) => wholeNumberError(value, "WOZ-waarde"),
               }}
               inFieldSet
             />
@@ -161,10 +169,7 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
             />
           </Grid.Cell>
           {/* Only the field for the chosen energie_type is shown (and validated). */}
-          <Grid.Cell
-            span={DEFAULT_SPAN}
-            appearance="transparent"
-          >
+          <Grid.Cell span={DEFAULT_SPAN} appearance="transparent">
             {energieType === "label" && (
               <SelectControl<GebruikersinvoerFormValues>
                 label="Energielabel"
@@ -178,14 +183,12 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
               />
             )}
             {energieType === "index" && (
-              <TextInputControl<GebruikersinvoerFormValues>
+              <DecimalInputControl
                 label="Energie-index"
                 name="energie_index"
-                attributes={{ type: "number", min: 0, step: 0.01 }}
                 registerOptions={{
-                  valueAsNumber: true,
                   required: REQUIRED_MESSAGES.energie_index,
-                  min: 0,
+                  validate: (value) => decimalError(value, "Energie-index"),
                 }}
                 inFieldSet
               />
@@ -194,17 +197,20 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
               <TextInputControl<GebruikersinvoerFormValues>
                 label="Bouwjaar"
                 name="bouwjaar"
-                attributes={{ type: "number", step: 1 }}
+                inputMode="numeric"
                 registerOptions={{
-                  valueAsNumber: true,
                   required: REQUIRED_MESSAGES.bouwjaar,
+                  validate: (value) => wholeNumberError(value, "Bouwjaar"),
                 }}
                 inFieldSet
               />
             )}
           </Grid.Cell>
 
-          <Grid.Cell span={{ narrow: 4, medium: 8, wide: 9 }} appearance="transparent">
+          <Grid.Cell
+            span={{ narrow: 4, medium: 8, wide: 9 }}
+            appearance="transparent"
+          >
             <RadioControl<GebruikersinvoerFormValues>
               label="Wat voor type woning betreft het?"
               description="Een eengezinswoning heeft een eigen voordeur aan de straat of tuin, zoals een rijtjeshuis, hoekwoning, twee-onder-een-kapwoning of vrijstaand huis. Een meergezinswoning maakt onderdeel uit van een gebouw met meerdere woningen, zoals een appartement, flat, etagewoning, maisonette of portiekwoning."
@@ -224,22 +230,12 @@ export function StepWoninggegevens({ invoerwaarden, onNextStep }: Props) {
               }}
             />
           </Grid.Cell>
-          <Grid.Cell
-            span={DEFAULT_SPAN}
-            appearance="transparent"
-          >
-            <TextInputControl<GebruikersinvoerFormValues>
+          <Grid.Cell span={DEFAULT_SPAN} appearance="transparent">
+            <DecimalInputControl
               label="Huidige huurprijs (€)"
               description="Vul de kale huur per maand in, zonder servicekosten."
               name="huidige_huurprijs"
-              attributes={{ type: "number", min: 0, step: 0.01 }}
-              registerOptions={{
-                validate: (value) =>
-                  value == null ||
-                  value === "" ||
-                  (toNumber(value) !== null && Number(value) >= 0) ||
-                  "Vul een geldige huurprijs van 0 euro of meer in.",
-              }}
+              registerOptions={{ validate: huurprijsError }}
             />
           </Grid.Cell>
         </Grid>

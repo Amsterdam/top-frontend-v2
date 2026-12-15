@@ -8,7 +8,7 @@ import {
 } from "@amsterdam/design-system-react"
 import { formatDate } from "@/shared/dateFormatters"
 import { formatPunten } from "@/shared/formatPunten"
-import { toNumber } from "../helpers/oppervlakte"
+import { huurprijsError, toNumber } from "../helpers/decimal"
 import { HUURSEGMENTEN, huursegment, type Huursegment } from "./berekening"
 import styles from "./StepResultaat.module.css"
 
@@ -145,7 +145,7 @@ export function HuurprijsCard({
         {huidige !== null && huidige !== 0 && (
           <Column gap="small">
             <Heading level={2}>Huidige huurprijs</Heading>
-            {huidige < 0 ? (
+            {huurprijsError(huidigeHuurprijs) ? (
               <Paragraph>
                 Vul bij Woning een geldige huurprijs van 0 euro of meer in.
               </Paragraph>

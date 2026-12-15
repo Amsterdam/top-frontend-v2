@@ -10,7 +10,8 @@ import {
 import { DeleteIcon, PencilIcon } from "@amsterdam/design-system-react-icons"
 import { ConfirmDialog } from "@/components"
 import { useMediaQuery, BREAKPOINTS } from "@/hooks"
-import { formatM2, toNumber } from "../helpers/oppervlakte"
+import { toNumber } from "../helpers/decimal"
+import { formatM2 } from "../helpers/oppervlakte"
 
 type Props = {
   /** "Binnenruimte" or "Buitenruimte", used in the heading and the delete dialog. */
@@ -61,7 +62,8 @@ export function RuimteTable({
               <Table.Row key={room.id}>
                 <Table.Cell className="bullet-cell">
                   {roomLabels[index]}
-                  {room.oppervlakte != null && ` (${room.oppervlakte} m²)`}
+                  {room.oppervlakte != null &&
+                    ` (${formatM2(room.oppervlakte)})`}
                 </Table.Cell>
                 <Table.Cell>
                   <Row>

@@ -8,15 +8,18 @@ import {
   Paragraph,
 } from "@amsterdam/design-system-react"
 import { DeleteIcon, PlusIcon } from "@amsterdam/design-system-react-icons"
-import { TextInputControl } from "@amsterdam/ee-ads-rhf"
 import { REQUIRED_MESSAGES } from "../fieldDefinitions"
+import { decimalError } from "../helpers/decimal"
 import {
   emptyVlak,
   formatM2,
   multiply,
   sumVlakken,
-  vlakOppervlakteName,
+  vlakFieldName,
+  vlakLabel,
+  type VlakField,
 } from "../helpers/oppervlakte"
+import { DecimalInputControl } from "./DecimalInputControl"
 
 type Props = {
   /** The form's room list this room is in. */
@@ -30,13 +33,6 @@ const GRID_CELL_SPAN_OPPERVLAKTE = { narrow: 3, medium: 3, wide: 3 } as const
 // (2 + 2 columns); at narrow the oppervlakte wraps onto its own line, at column 1.
 const GRID_CELL_START_TOTAAL = { narrow: 1, medium: 5, wide: 5 } as const
 const GRID_CELL_SPAN_TOEVOEGEN = { narrow: 4, medium: 4, wide: 4 } as const
-
-const NUMBER_ATTRIBUTES = { type: "number", min: 0, step: 0.01 } as const
-
-/** An empty `<input type="number">` must not receive `null`/`NaN` as its `value`. */
-function toInputValue(value: number | null | undefined) {
-  return value == null || Number.isNaN(value) ? "" : value
-}
 
 /**
  * The oppervlakte of one added binnen- or buitenruimte: one or more lengte x breedte =
@@ -93,8 +89,7 @@ export function OppervlakteFields({ name, index }: Props) {
           name={name}
           index={index}
           vlakIndex={vlakIndex}
-          // Numbered once there are more rows, so each input has its own name.
-          number={isMultiple ? vlakIndex + 1 : undefined}
+          rowCount={fields.length}
           onRemove={vlakIndex > 0 ? () => remove(vlakIndex) : undefined}
         />
       ))}
@@ -131,8 +126,8 @@ export function OppervlakteFields({ name, index }: Props) {
 
 type VlakFieldsProps = Props & {
   vlakIndex: number
-  /** Added to the labels when there is more than one row. */
-  number?: number
+  /** How many rows there are: the labels are numbered when it's more than one. */
+  rowCount: number
   /** Only for the rows after the first one: a ruimte always has one. */
   onRemove?: () => void
 }
@@ -142,20 +137,17 @@ function VlakFields({
   name,
   index,
   vlakIndex,
-  number,
+  rowCount,
   onRemove,
 }: VlakFieldsProps) {
   const { control, setValue } = useFormContext<GebruikersinvoerFormValues>()
-  const vlakName = `${name}.${index}.vlakken.${vlakIndex}` as const
-  const oppervlakteName = vlakOppervlakteName(name, index, vlakIndex)
+  const lengteName = vlakFieldName(name, index, vlakIndex, "lengte")
+  const breedteName = vlakFieldName(name, index, vlakIndex, "breedte")
+  const oppervlakteName = vlakFieldName(name, index, vlakIndex, "oppervlakte")
 
-  const [lengte, breedte, oppervlakte] = useWatch({
+  const [lengte, breedte] = useWatch({
     control,
-    name: [
-      `${vlakName}.lengte`,
-      `${vlakName}.breedte`,
-      oppervlakteName,
-    ] as const,
+    name: [lengteName, breedteName] as const,
   })
 
   // Lengte x breedte drive the oppervlakte, but it remains directly editable for rows where
@@ -171,8 +163,9 @@ function VlakFields({
     setValue(oppervlakteName, product, { shouldValidate: true })
   }, [product, oppervlakteName, setValue])
 
-  const label = (text: string, unit: string) =>
-    `${text}${number ? ` ${number}` : ""} (${unit})`
+  const label = (field: VlakField) => vlakLabel(field, vlakIndex, rowCount)
+  const validate = (field: VlakField) => (value: unknown) =>
+    decimalError(value, label(field))
 
   return (
     <>
@@ -182,11 +175,10 @@ function VlakFields({
         appearance="transparent"
         style={{ position: "relative" }}
       >
-        <TextInputControl<GebruikersinvoerFormValues>
-          label={label("Lengte", "m")}
-          name={`${vlakName}.lengte`}
-          attributes={{ ...NUMBER_ATTRIBUTES, value: toInputValue(lengte) }}
-          registerOptions={{ valueAsNumber: true, min: 0 }}
+        <DecimalInputControl
+          label={`${label("lengte")} (m)`}
+          name={lengteName}
+          registerOptions={{ validate: validate("lengte") }}
           inFieldSet
         />
         {/* Absolutely positioned so it doesn't take a grid column itself, which would push
@@ -206,26 +198,20 @@ function VlakFields({
         </span>
       </Grid.Cell>
       <Grid.Cell span={GRID_CELL_SPAN_LENGTE_BREEDTE} appearance="transparent">
-        <TextInputControl<GebruikersinvoerFormValues>
-          label={label("Breedte", "m")}
-          name={`${vlakName}.breedte`}
-          attributes={{ ...NUMBER_ATTRIBUTES, value: toInputValue(breedte) }}
-          registerOptions={{ valueAsNumber: true, min: 0 }}
+        <DecimalInputControl
+          label={`${label("breedte")} (m)`}
+          name={breedteName}
+          registerOptions={{ validate: validate("breedte") }}
           inFieldSet
         />
       </Grid.Cell>
       <Grid.Cell span={GRID_CELL_SPAN_OPPERVLAKTE} appearance="transparent">
-        <TextInputControl<GebruikersinvoerFormValues>
-          label={label("Oppervlakte", "m²")}
+        <DecimalInputControl
+          label={`${label("oppervlakte")} (m²)`}
           name={oppervlakteName}
-          attributes={{
-            ...NUMBER_ATTRIBUTES,
-            value: toInputValue(oppervlakte),
-          }}
           registerOptions={{
-            valueAsNumber: true,
             required: REQUIRED_MESSAGES.oppervlakte,
-            min: 0,
+            validate: validate("oppervlakte"),
           }}
           inFieldSet
         />
@@ -236,7 +222,7 @@ function VlakFields({
             onClick={onRemove}
             icon={DeleteIcon}
             variant="tertiary"
-            title={`Oppervlakte ${number} verwijderen`}
+            title={`${label("oppervlakte")} verwijderen`}
           />
         </Grid.Cell>
       )}

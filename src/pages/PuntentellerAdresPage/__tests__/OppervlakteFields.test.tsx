@@ -65,6 +65,48 @@ describe("OppervlakteFields", () => {
     expect(screen.queryByText("Totaal:")).toBeNull()
   })
 
+  it("takes a comma as well as a dot, and shows the product with a comma", async () => {
+    render(<Harness room={{}} />)
+
+    type("Lengte (m)", "3,5")
+    type("Breedte (m)", "2.5")
+
+    await waitFor(() => expect(inputValue("Oppervlakte (m²)")).toBe("8,75"))
+    expect(inputValue("Lengte (m)")).toBe("3,5")
+    expect(roomOppervlakte()).toBe("8.75")
+    expect(document.querySelector(".ams-error-message")).toBeNull()
+  })
+
+  it("turns a typed-in dot into a comma when the field is left", async () => {
+    render(<Harness room={{}} />)
+    type("Breedte (m)", "2,78")
+    type("Lengte (m)", "3.5")
+    expect(inputValue("Lengte (m)")).toBe("3.5")
+
+    fireEvent.blur(screen.getByLabelText("Lengte (m)", { exact: false }))
+
+    await waitFor(() => expect(inputValue("Lengte (m)")).toBe("3,5"))
+    expect(inputValue("Oppervlakte (m²)")).toBe("9,73")
+  })
+
+  it("says what's wrong with an invalid maat", async () => {
+    render(<Harness room={{}} />)
+
+    type("Lengte (m)", "3,555")
+    type("Oppervlakte (m²)", "abc")
+
+    expect(
+      await screen.findByText(
+        "Lengte: vul maximaal 2 cijfers achter de komma in.",
+      ),
+    ).toBeTruthy()
+    expect(
+      await screen.findByText(
+        "Oppervlakte: vul een getal in, bijvoorbeeld 12,5.",
+      ),
+    ).toBeTruthy()
+  })
+
   it("adds a row with the plus button and shows the total of the rows", async () => {
     render(<Harness room={{}} />)
 
@@ -125,7 +167,7 @@ describe("OppervlakteFields", () => {
       />,
     )
 
-    expect(inputValue("Oppervlakte (m²)")).toBe("18.5")
+    expect(inputValue("Oppervlakte (m²)")).toBe("18,5")
     expect(roomOppervlakte()).toBe("18.5")
   })
 })

@@ -188,6 +188,52 @@ describe("findMissingFields", () => {
     ])
   })
 
+  // The form holds typed-in text in fields that are typed as numbers.
+  const typed = (value: string) => value as unknown as number
+
+  it("lists invalid numbers, which the step itself doesn't stop when a tab is clicked", () => {
+    expect(
+      findMissingFields(
+        complete({
+          woz_waarde: typed("350.000"),
+          energie_type: "index",
+          energie_index: typed("abc"),
+          huidige_huurprijs: "1.250",
+          binnenruimtes: [
+            binnenruimte("Slaapkamer", {
+              vlakken: [
+                { lengte: null, breedte: null, oppervlakte: typed("12,5") },
+                { lengte: typed("-1"), breedte: null, oppervlakte: 3 },
+              ],
+            }),
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        step: 0,
+        name: "woz_waarde",
+        message: "WOZ-waarde: vul alleen cijfers in, zonder punt of komma.",
+      },
+      {
+        step: 0,
+        name: "energie_index",
+        message: "Energie-index: vul een getal in, bijvoorbeeld 12,5.",
+      },
+      {
+        step: 0,
+        name: "huidige_huurprijs",
+        message:
+          "Vul het bedrag in zonder punt of komma voor duizendtallen, bijvoorbeeld 1250.",
+      },
+      {
+        step: 1,
+        name: "binnenruimtes.0.vlakken.1.lengte",
+        message: "Slaapkamer: Lengte 2: vul een getal van 0 of hoger in.",
+      },
+    ])
+  })
+
   it("lists each oppervlakte row without an oppervlakte, linked to that row", () => {
     expect(
       names(

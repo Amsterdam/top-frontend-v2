@@ -1,6 +1,6 @@
 import { GEEN_MONUMENT } from "../fieldDefinitions"
 import { BINNENRUIMTE_CONFIG } from "../StepBinnenruimtes/binnenruimteConfig"
-import { toNumber } from "./oppervlakte"
+import { toNumber } from "./decimal"
 
 const isJa = (value: unknown) => value === true || value === "true"
 

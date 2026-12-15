@@ -116,19 +116,22 @@ describe("mapFormValuesToPayload", () => {
       expect(payload.verkeersruimten[0][aantal]).toBe(2)
     })
 
-    it("sends an oppervlakte typed into the input (a string) as a decimal string", () => {
-      const payload = mapFormValuesToPayload(
-        formValues({
-          binnenruimtes: [
-            binnenruimte("Slaapkamer", {
-              oppervlakte: "12.345" as unknown as number,
-            }),
-          ],
-        }),
-      )
+    it.each(["12.345", "12,345"])(
+      "sends a typed-in oppervlakte %j as a decimal string",
+      (oppervlakte) => {
+        const payload = mapFormValuesToPayload(
+          formValues({
+            binnenruimtes: [
+              binnenruimte("Slaapkamer", {
+                oppervlakte: oppervlakte as unknown as number,
+              }),
+            ],
+          }),
+        )
 
-      expect(payload.vertrekken[0].ruimte_m2).toBe("12.35")
-    })
+        expect(payload.vertrekken[0].ruimte_m2).toBe("12.35")
+      },
+    )
 
     it("maps the zolder types onto zolder, with or without vaste trap", () => {
       const payload = mapFormValuesToPayload(
@@ -347,6 +350,7 @@ describe("mapFormValuesToPayload", () => {
     it.each([
       [750, "750"],
       ["750.50", "750.5"],
+      ["750,50", "750.5"],
       [0, "0"],
       ["0", "0"],
       ["", null],

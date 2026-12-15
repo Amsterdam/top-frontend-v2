@@ -3,7 +3,8 @@ import {
   BINNENRUIMTE_CONFIG,
   emptyVoorzieningen,
 } from "../StepBinnenruimtes/binnenruimteConfig"
-import { emptyVlak, toNumber } from "./oppervlakte"
+import { toNumber } from "./decimal"
+import { emptyVlak } from "./oppervlakte"
 
 /**
  * The type of a binnenruimte saved without (a known) weergavenaam, by its backend naam: the
@@ -217,7 +218,7 @@ export function mapPuntentellingToFormValues(
         : puntentelling.is_eengezinswoning
           ? "Eengezinswoning"
           : "Meergezinswoning",
-    huidige_huurprijs: puntentelling.huidige_huurprijs,
+    huidige_huurprijs: toNumber(puntentelling.huidige_huurprijs),
 
     monument: puntentelling.monument,
     monument_soort: monumentSoort(puntentelling),

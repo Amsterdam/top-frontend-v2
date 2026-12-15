@@ -128,13 +128,23 @@ describe("StepWoninggegevens", () => {
     cleanup()
 
     render(<Harness values={{ ...values, energie_type: "index" }} />)
-    expect(energieIndexInput()!.value).toBe("1.45")
+    expect(energieIndexInput()!.value).toBe("1,45")
     expect(energielabelSelect()).toBeNull()
     cleanup()
 
     render(<Harness values={{ ...values, energie_type: "bouwjaar" }} />)
     expect(bouwjaarInput()!.value).toBe("1977")
     expect(energielabelSelect()).toBeNull()
+  })
+
+  it("opens a keypad with a decimal separator only for the decimal fields", () => {
+    render(<Harness values={{ energie_type: "index" }} />)
+
+    const inputMode = (name: RegExp) =>
+      screen.getByRole<HTMLInputElement>("textbox", { name }).inputMode
+    expect(inputMode(/Energie-index/)).toBe("decimal")
+    expect(inputMode(/Huidige huurprijs/)).toBe("decimal")
+    expect(inputMode(/WOZ-waarde/)).toBe("numeric")
   })
 
   it("switches the field when another energie_type is chosen", () => {
@@ -144,7 +154,7 @@ describe("StepWoninggegevens", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Energie-index" }))
 
-    expect(energieIndexInput()!.value).toBe("1.45")
+    expect(energieIndexInput()!.value).toBe("1,45")
     expect(bouwjaarInput()).toBeNull()
   })
 
@@ -183,7 +193,7 @@ describe("StepWoninggegevens", () => {
     const volgendeStap = () =>
       fireEvent.click(screen.getByRole("button", { name: "Volgende stap" }))
 
-    it.each(["", "0", "725.50"])(
+    it.each(["", "0", "725.50", "725,50"])(
       "accepts optional current rent '%s'",
       async (huurprijs) => {
         const onNextStep = vi.fn()
@@ -215,6 +225,36 @@ describe("StepWoninggegevens", () => {
           name: "Vul een geldige huurprijs van 0 euro of meer in.",
         }),
       ).toBeDefined()
+      expect(onNextStep).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        "Huidige huurprijs",
+        "1.250",
+        "Vul het bedrag in zonder punt of komma voor duizendtallen, bijvoorbeeld 1250.",
+      ],
+      [
+        "WOZ-waarde",
+        "350.000",
+        "WOZ-waarde: vul alleen cijfers in, zonder punt of komma.",
+      ],
+      [
+        "Bouwjaar",
+        "19,77",
+        "Bouwjaar: vul alleen cijfers in, zonder punt of komma.",
+      ],
+    ])("rejects %s '%s'", async (label, value, message) => {
+      const onNextStep = vi.fn()
+      render(<Harness values={complete} onNextStep={onNextStep} />)
+      fireEvent.change(
+        screen.getByRole("textbox", { name: new RegExp(label) }),
+        { target: { value } },
+      )
+
+      volgendeStap()
+
+      expect(await screen.findByRole("link", { name: message })).toBeDefined()
       expect(onNextStep).not.toHaveBeenCalled()
     })
 
