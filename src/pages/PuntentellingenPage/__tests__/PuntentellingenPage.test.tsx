@@ -116,15 +116,13 @@ describe("PuntentellingenPage", () => {
     vi.useRealTimers()
   })
 
-  it("shows the address in the heading and the kruimelpad", () => {
+  it("shows the full address under the heading and the short one in the kruimelpad", () => {
     render(<PuntentellingenPage />)
 
     expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "Puntentellingen (Tjasker 59-H)",
-      }),
+      screen.getByRole("heading", { level: 1, name: "Puntentellingen" }),
     ).toBeDefined()
+    expect(screen.getByText("Tjasker 59-H, 1035CS Amsterdam")).toBeDefined()
     expect(screen.getByText("Tjasker 59-H")).toBeDefined()
     expect(mockUseBagPdokAddress).toHaveBeenCalledWith("abc123")
     expect(mockUseAddressPuntentellingen).toHaveBeenCalledWith("abc123")
@@ -137,6 +135,7 @@ describe("PuntentellingenPage", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Puntentellingen" }),
     ).toBeDefined()
+    expect(screen.queryByText(/Tjasker/)).toBeNull()
   })
 
   it("lists the puntentellingen with their dates, toezichthouder and punten", () => {

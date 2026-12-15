@@ -8,26 +8,21 @@ import {
 } from "@amsterdam/design-system-react"
 import { formatDate } from "@/shared/dateFormatters"
 import { formatPunten } from "@/shared/formatPunten"
-import { huurprijsError, toNumber } from "../helpers/decimal"
-import { HUURSEGMENTEN, huursegment, type Huursegment } from "./berekening"
+import { HUURSEGMENTEN, huursegment } from "./berekening"
+import {
+  allRubrieken,
+  formatEuro,
+  formatRange,
+  GEEN_PERCENTAGE_BIJ_NUL,
+  huurprijsopslagBedragen,
+  huurvergelijking,
+  ONGELDIGE_HUIDIGE_HUURPRIJS,
+  regelLabel,
+} from "./resultaatTeksten"
 import styles from "./StepResultaat.module.css"
-
-const formatEuro = (bedrag: number) =>
-  new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" }).format(
-    bedrag,
-  )
 
 // Where the segment bar ends; a higher score pins the marker to the end.
 const SCALE_MAX = 250
-
-const formatRange = ({ from, to }: Huursegment) =>
-  to === Infinity ? `${from} punten of meer` : `${from} t/m ${to} punten`
-
-/** Every rubriek and opslag, in the order the backend gives them. */
-const allRubrieken = (resultaat: PuntentellerResultaat) => [
-  ...resultaat.rubrieken,
-  ...resultaat.opslagen,
-]
 
 type Props = {
   resultaat: PuntentellerResultaat
@@ -105,16 +100,9 @@ export function HuurprijsCard({
 }: Props & {
   huidigeHuurprijs?: GebruikersinvoerFormValues["huidige_huurprijs"]
 }) {
-  const { maximale_huurprijs: huurprijs, huurprijsopslagen } = resultaat
-  const huidige = toNumber(huidigeHuurprijs)
-  const verschil =
-    huidige !== null && huurprijs ? huurprijs.met_opslagen - huidige : null
-  const richting = verschil !== null && verschil < 0 ? "boven" : "onder"
-
-  // The backend only gives the total in euro's; split it over the opslagen by their procent,
-  // so the regels add up to it exactly.
-  const opslagBedrag = huurprijs ? huurprijs.met_opslagen - huurprijs.bedrag : 0
-  const opslagProcent = huurprijsopslagen.reduce((sum, o) => sum + o.procent, 0)
+  const { maximale_huurprijs: huurprijs } = resultaat
+  const vergelijking = huurvergelijking(resultaat, huidigeHuurprijs)
+  const opslagen = huurprijsopslagBedragen(resultaat)
 
   return (
     <Column gap="large">
@@ -142,45 +130,24 @@ export function HuurprijsCard({
           )}
         </Column>
 
-        {huidige !== null && huidige !== 0 && (
+        {vergelijking && (
           <Column gap="small">
             <Heading level={2}>Huidige huurprijs</Heading>
-            {huurprijsError(huidigeHuurprijs) ? (
-              <Paragraph>
-                Vul bij Woning een geldige huurprijs van 0 euro of meer in.
-              </Paragraph>
+            {vergelijking.isOngeldig ? (
+              <Paragraph>{ONGELDIGE_HUIDIGE_HUURPRIJS}</Paragraph>
             ) : (
               <>
                 <Paragraph>
-                  <span className={styles.bedrag}>{formatEuro(huidige)}</span>{" "}
+                  <span className={styles.bedrag}>
+                    {formatEuro(vergelijking.huidige)}
+                  </span>{" "}
                   per maand
                 </Paragraph>
-                {huurprijs && verschil !== null && (
-                  <>
-                    <Paragraph>
-                      {verschil === 0
-                        ? "Huidige huur is gelijk aan de maximale huurprijs."
-                        : `Huidige huur ligt ${formatEuro(Math.abs(verschil))} ${richting} de maximale huurprijs.`}
-                      {huurprijs.met_opslagen > 0 && verschil !== 0 && (
-                        <>
-                          {" "}
-                          {new Intl.NumberFormat("nl-NL", {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          }).format(
-                            (Math.abs(verschil) / huurprijs.met_opslagen) * 100,
-                          )}
-                          % {richting} maximum.
-                        </>
-                      )}
-                    </Paragraph>
-                    {huurprijs.met_opslagen === 0 && (
-                      <Paragraph>
-                        Het verschil in percentage kan niet worden berekend bij
-                        een maximale huurprijs van 0 euro.
-                      </Paragraph>
-                    )}
-                  </>
+                {vergelijking.verschilTekst && (
+                  <Paragraph>{vergelijking.verschilTekst}</Paragraph>
+                )}
+                {vergelijking.isMaximaleNul && (
+                  <Paragraph>{GEEN_PERCENTAGE_BIJ_NUL}</Paragraph>
                 )}
               </>
             )}
@@ -188,7 +155,7 @@ export function HuurprijsCard({
         )}
       </div>
 
-      {huurprijs && huurprijsopslagen.length > 0 && (
+      {huurprijs && opslagen.length > 0 && (
         <Table className={styles.fullWidth}>
           <Table.Caption className="ams-visually-hidden">
             Opbouw maximale huurprijs
@@ -208,18 +175,13 @@ export function HuurprijsCard({
                 {formatEuro(huurprijs.bedrag)}
               </Table.Cell>
             </Table.Row>
-            {huurprijsopslagen.map(({ naam, procent }) => (
+            {opslagen.map(({ naam, procent, bedrag }) => (
               <Table.Row key={naam}>
                 <Table.Cell>
                   Opslag {naam} ({formatPunten(procent)}%)
                 </Table.Cell>
                 <Table.Cell align="end" className={styles.punten}>
-                  +{" "}
-                  {formatEuro(
-                    opslagProcent
-                      ? (opslagBedrag * procent) / opslagProcent
-                      : 0,
-                  )}
+                  + {formatEuro(bedrag)}
                 </Table.Cell>
               </Table.Row>
             ))}
@@ -277,24 +239,6 @@ export function PuntenopbouwCard({ resultaat }: Props) {
 }
 
 /**
- * One regel's label, with its berekening inline. Without one when the factor is 1: then the
- * aantal is the punten already.
- */
-function RegelLabel({ regel }: { regel: PuntentellerRegel }) {
-  const { ruimte, omschrijving, aantal, factor } = regel
-
-  return (
-    <>
-      {ruimte ? `${ruimte}: ` : ""}
-      {omschrijving}
-      {aantal !== null && factor !== null && factor !== 1 && (
-        <span>{` (${formatPunten(aantal)} × ${formatPunten(factor)})`}</span>
-      )}
-    </>
-  )
-}
-
-/**
  * A rubriek in a white block of its own (ams-grid__cell, the block a Grid.Cell is): its
  * regels with the subtotal below them. Nothing for a rubriek without regels, not even the
  * block.
@@ -322,9 +266,7 @@ function Rubriek({ rubriek }: { rubriek: PuntentellerRubriek }) {
         <Table.Body>
           {rubriek.regels.map((regel, index) => (
             <Table.Row key={index}>
-              <Table.Cell>
-                <RegelLabel regel={regel} />
-              </Table.Cell>
+              <Table.Cell>{regelLabel(regel)}</Table.Cell>
               <Table.Cell align="end" className={styles.punten}>
                 {formatPunten(regel.punten)}
               </Table.Cell>

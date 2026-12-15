@@ -277,7 +277,9 @@ describe("BerekeningCard", () => {
       />,
     )
 
-    expect(screen.getByText("(1 × 0,5)")).toBeDefined()
+    expect(
+      screen.getByText("Keuken: Inbouw kookplaat gas (1 × 0,5)"),
+    ).toBeDefined()
     expect(screen.queryByText(/56 × 1/)).toBeNull()
   })
 
