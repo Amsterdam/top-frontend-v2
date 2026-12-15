@@ -1,15 +1,5 @@
 import type { FieldError } from "react-hook-form"
-
-/**
- * The room's number fields are typed as numbers, but TextInputControl renders a Controller,
- * which ignores valueAsNumber, so a typed-in value arrives as the input's string ("12.5").
- * Returns null for an empty or invalid value.
- */
-export function toNumber(value: unknown): number | null {
-  if (value == null || value === "") return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
+import { toNumber } from "./decimal"
 
 /** "20,5 m²": an oppervlakte the Dutch way, with up to 2 decimals. */
 export const formatM2 = (oppervlakte: number) =>
@@ -45,43 +35,66 @@ export function sumVlakken(vlakken: Vlak[] | undefined): number | null {
 
 type RoomList = "binnenruimtes" | "buitenruimtes"
 
-/** The input name of one row's oppervlakte. */
-export const vlakOppervlakteName = (
+/** The inputs of one row in page order, with their labels. */
+const VLAK_LABELS = {
+  lengte: "Lengte",
+  breedte: "Breedte",
+  oppervlakte: "Oppervlakte",
+} as const
+
+export type VlakField = keyof typeof VLAK_LABELS
+
+export const VLAK_FIELDS = Object.keys(VLAK_LABELS) as VlakField[]
+
+/** "Lengte", or "Lengte 2" once there are more rows, so each input has its own name. */
+export const vlakLabel = (
+  field: VlakField,
+  vlakIndex: number,
+  rowCount: number,
+) => `${VLAK_LABELS[field]}${rowCount > 1 ? ` ${vlakIndex + 1}` : ""}`
+
+/** The input name of one field of a row. */
+export const vlakFieldName = <Field extends VlakField>(
   name: RoomList,
   index: number,
   vlakIndex: number,
-) => `${name}.${index}.vlakken.${vlakIndex}.oppervlakte` as const
+  field: Field,
+) => `${name}.${index}.vlakken.${vlakIndex}.${field}` as const
 
 /**
- * The room's required oppervlakte fields: every row's oppervlakte, so a row is either filled
- * in or removed. The room's own oppervlakte is their total, not an input.
+ * The inputs to validate before a room is saved: every row's oppervlakte is required, so a row
+ * is either filled in or removed; its lengte and breedte are optional, but have to be valid.
+ * The room's own oppervlakte is the rows' total, not an input.
  */
-export const vlakOppervlakteNames = (
+export const vlakFieldNames = (
   name: RoomList,
   index: number,
   vlakken: Vlak[] | undefined,
 ) =>
-  (vlakken ?? []).map((_, vlakIndex) =>
-    vlakOppervlakteName(name, index, vlakIndex),
+  (vlakken ?? []).flatMap((_, vlakIndex) =>
+    VLAK_FIELDS.map((field) => vlakFieldName(name, index, vlakIndex, field)),
   )
 
 /**
- * The rows' oppervlakte errors by input name: mapErrorsToAlert only reads the top-level keys
- * of the errors object, so the nested ones need flattening first.
+ * The rows' errors by input name: mapErrorsToAlert only reads the top-level keys of the errors
+ * object, so the nested ones need flattening first.
  */
-export function vlakOppervlakteErrors(
+export function vlakFieldErrors(
   name: RoomList,
   index: number,
   vlakErrors: unknown,
 ): Record<string, FieldError> {
   const rows = Array.isArray(vlakErrors)
-    ? (vlakErrors as ({ oppervlakte?: FieldError } | undefined)[])
+    ? (vlakErrors as (Partial<Record<VlakField, FieldError>> | undefined)[])
     : []
   return Object.fromEntries(
     rows.flatMap((row, vlakIndex) =>
-      row?.oppervlakte
-        ? [[vlakOppervlakteName(name, index, vlakIndex), row.oppervlakte]]
-        : [],
+      VLAK_FIELDS.flatMap((field) => {
+        const error = row?.[field]
+        return error
+          ? [[vlakFieldName(name, index, vlakIndex, field), error]]
+          : []
+      }),
     ),
   )
 }

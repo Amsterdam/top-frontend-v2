@@ -13,10 +13,7 @@ import { SaveIcon } from "@amsterdam/design-system-react-icons"
 import { mapErrorsToAlert } from "@amsterdam/ee-ads-rhf"
 import { AantalAdressenField } from "../components/AantalAdressenField"
 import { OppervlakteFields } from "../components/OppervlakteFields"
-import {
-  vlakOppervlakteErrors,
-  vlakOppervlakteNames,
-} from "../helpers/oppervlakte"
+import { vlakFieldErrors, vlakFieldNames } from "../helpers/oppervlakte"
 import { QuantityCheckboxList } from "../components/QuantityCheckbox"
 import { QuantityCheckboxField } from "../components/QuantityCheckboxField"
 import {
@@ -61,10 +58,9 @@ export function BuitenruimteFields({
     name: `buitenruimtes.${index}.vlakken`,
   })
 
-  // The required fields: the oppervlakte of each row (see the registerOptions in
-  // OppervlakteFields), or for a
-  // parkeerruimte at least one parkeerplek. The aantal_adressen is a stepper, which can't hold
-  // an invalid value.
+  // Validated before saving: the fields of each oppervlakte row (see the registerOptions in
+  // OppervlakteFields), or for a parkeerruimte at least one parkeerplek. The
+  // aantal_adressen is a stepper, which can't hold an invalid value.
   const aantalAdressenName = `buitenruimtes.${index}.aantal_adressen` as const
   // The "at least one parkeerplek" rule sits on the first type's checkbox; the other types
   // revalidate it when they change (deps). They also revalidate the laadpalen, which can't
@@ -81,16 +77,16 @@ export function BuitenruimteFields({
   const parkeerplekkenError = roomErrors?.[PARKEERPLEK_FIELDS[0].name]
   const laadpaalError = roomErrors?.laadpaal
   const alertErrors = mapErrorsToAlert({
-    ...vlakOppervlakteErrors("buitenruimtes", index, roomErrors?.vlakken),
+    ...vlakFieldErrors("buitenruimtes", index, roomErrors?.vlakken),
     ...(parkeerplekkenError && { [parkeerplekkenName]: parkeerplekkenError }),
     ...(laadpaalError && { [laadpaalName]: laadpaalError }),
   })
 
   const handleSaveClick = async () => {
-    const requiredFieldNames = isParkeerruimte
+    const fieldNames = isParkeerruimte
       ? [parkeerplekkenName, laadpaalName]
-      : vlakOppervlakteNames("buitenruimtes", index, vlakken)
-    if (await trigger(requiredFieldNames)) onSave()
+      : vlakFieldNames("buitenruimtes", index, vlakken)
+    if (await trigger(fieldNames)) onSave()
   }
 
   return (

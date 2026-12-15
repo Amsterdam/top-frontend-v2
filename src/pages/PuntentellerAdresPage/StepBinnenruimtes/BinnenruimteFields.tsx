@@ -13,10 +13,7 @@ import { AantalAdressenField } from "../components/AantalAdressenField"
 import { SectionFields } from "../components/SectionFields"
 import { BINNENRUIMTE_CONFIG } from "./binnenruimteConfig"
 import { OppervlakteFields } from "../components/OppervlakteFields"
-import {
-  vlakOppervlakteErrors,
-  vlakOppervlakteNames,
-} from "../helpers/oppervlakte"
+import { vlakFieldErrors, vlakFieldNames } from "../helpers/oppervlakte"
 import { VerwarmdVerkoeldFields } from "./VerwarmdVerkoeldFields"
 import { mapErrorsToAlert } from "@amsterdam/ee-ads-rhf"
 
@@ -55,10 +52,10 @@ export function BinnenruimteFields({
   } = BINNENRUIMTE_CONFIG[type]
 
   // Mirrors the registerOptions in OppervlakteFields/VerwarmdVerkoeldFields: the oppervlakte of
-  // each row, verwarmd and verkoeld are the required fields for a room, lengte/breedte stay
-  // optional since oppervlakte can be filled directly. Verwarmd and verkoeld are always forced to a
-  // value (see VerwarmdVerkoeldFields), even for types without the question, so this list
-  // needs no extra case for hasVerwarmd/hasVerkoeld. Oppervlakte isn't asked at all for types
+  // each row, verwarmd and verkoeld are the required fields for a room. Lengte/breedte stay
+  // optional since oppervlakte can be filled directly, but are checked for valid input.
+  // Verwarmd and verkoeld are always forced to a value (see VerwarmdVerkoeldFields), even for
+  // types without the question, so this list needs no extra case for hasVerwarmd/hasVerkoeld. Oppervlakte isn't asked at all for types
   // with hasOppervlakte: false (e.g. overloop), so it's skipped there too. Required
   // voorzieningen (e.g. aanrechtlengte) mirror the `required` set on them in fieldDefinitions.ts.
   const requiredVoorzieningen = (extra ?? [])
@@ -69,10 +66,8 @@ export function BinnenruimteFields({
     (name) => `binnenruimtes.${index}.${name}` as const,
   )
 
-  const requiredFieldNames = [
-    ...(hasOppervlakte
-      ? vlakOppervlakteNames("binnenruimtes", index, vlakken)
-      : []),
+  const fieldNames = [
+    ...(hasOppervlakte ? vlakFieldNames("binnenruimtes", index, vlakken) : []),
     `binnenruimtes.${index}.verwarmd` as const,
     `binnenruimtes.${index}.verkoeld` as const,
     ...requiredExtraFieldNames,
@@ -83,7 +78,7 @@ export function BinnenruimteFields({
   const roomErrors = errors.binnenruimtes?.[index] as
     Record<string, FieldError | undefined> | undefined
   const alertErrors = mapErrorsToAlert({
-    ...vlakOppervlakteErrors("binnenruimtes", index, roomErrors?.vlakken),
+    ...vlakFieldErrors("binnenruimtes", index, roomErrors?.vlakken),
     ...(roomErrors?.verwarmd && {
       [`binnenruimtes.${index}.verwarmd`]: roomErrors.verwarmd,
     }),
@@ -99,7 +94,7 @@ export function BinnenruimteFields({
   const showErrors = alertErrors.length > 0
 
   const handleSaveClick = async () => {
-    if (await trigger(requiredFieldNames)) onSave()
+    if (await trigger(fieldNames)) onSave()
   }
 
   return (

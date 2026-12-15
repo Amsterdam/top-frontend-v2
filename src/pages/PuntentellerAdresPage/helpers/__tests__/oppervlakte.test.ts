@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { multiply, sumVlakken, vlakOppervlakteErrors } from "../oppervlakte"
+import { multiply, sumVlakken, vlakFieldErrors } from "../oppervlakte"
 
 const vlak = (oppervlakte: number | null): Vlak => ({
   lengte: null,
@@ -11,6 +11,7 @@ describe("multiply", () => {
   it("multiplies lengte and breedte, rounded to cm²", () => {
     expect(multiply(5, 4)).toBe(20)
     expect(multiply("1.111", "1")).toBe(1.11)
+    expect(multiply("3,5", "2.5")).toBe(8.75)
   })
 
   it("is null while either is missing", () => {
@@ -35,14 +36,17 @@ describe("sumVlakken", () => {
   })
 })
 
-describe("vlakOppervlakteErrors", () => {
-  it("flattens the rows' oppervlakte errors to their input names", () => {
+describe("vlakFieldErrors", () => {
+  it("flattens the rows' errors to their input names", () => {
     const error = { type: "required", message: "Vul de oppervlakte in." }
     expect(
-      vlakOppervlakteErrors("binnenruimtes", 2, [
+      vlakFieldErrors("binnenruimtes", 2, [
         undefined,
-        { oppervlakte: error },
+        { lengte: error, oppervlakte: error },
       ]),
-    ).toEqual({ "binnenruimtes.2.vlakken.1.oppervlakte": error })
+    ).toEqual({
+      "binnenruimtes.2.vlakken.1.lengte": error,
+      "binnenruimtes.2.vlakken.1.oppervlakte": error,
+    })
   })
 })

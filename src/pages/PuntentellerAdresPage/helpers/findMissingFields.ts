@@ -7,7 +7,9 @@ import {
   TE_VEEL_LAADPALEN_MESSAGE,
 } from "../fieldDefinitions"
 import { BINNENRUIMTE_CONFIG } from "../StepBinnenruimtes/binnenruimteConfig"
+import { decimalError, huurprijsError, wholeNumberError } from "./decimal"
 import { getRoomLabels } from "./getRoomLabels"
+import { VLAK_FIELDS, vlakLabel } from "./oppervlakte"
 
 /** The wizard steps (see the steps in PuntentellerAdresPage) that hold required fields. */
 const STEP = {
@@ -17,7 +19,7 @@ const STEP = {
   bijzonderheden: 3,
 } as const
 
-/** A required field that hasn't been filled in, and the step it's asked in. */
+/** A field that's required but empty, or filled in wrong, and the step it's asked in. */
 export type MissingField = {
   step: (typeof STEP)[keyof typeof STEP]
   /** The field's name in GebruikersinvoerFormValues, e.g. "binnenruimtes.2.verwarmd". */
@@ -33,11 +35,17 @@ const isEmpty = (value: unknown) =>
 
 /**
  * A ruimte's oppervlakte: required on each row (see OppervlakteFields), linked to that row's
- * input. A ruimte without rows falls back to its own oppervlakte.
+ * input; the row's lengte and breedte only have to be valid. A ruimte without rows falls back
+ * to its own oppervlakte.
  */
 function oppervlakte(
   ruimte: { vlakken?: Vlak[]; oppervlakte: number | null },
-  room: (field: string, value: unknown, message: string) => void,
+  room: (
+    field: string,
+    value: unknown,
+    message?: string,
+    error?: string,
+  ) => void,
 ) {
   const vlakken = ruimte.vlakken ?? []
   if (vlakken.length === 0) {
@@ -45,16 +53,20 @@ function oppervlakte(
     return
   }
   vlakken.forEach((vlak, vlakIndex) =>
-    room(
-      `vlakken.${vlakIndex}.oppervlakte`,
-      vlak.oppervlakte,
-      REQUIRED_MESSAGES.oppervlakte,
+    VLAK_FIELDS.forEach((field) =>
+      room(
+        `vlakken.${vlakIndex}.${field}`,
+        vlak[field],
+        field === "oppervlakte" ? REQUIRED_MESSAGES.oppervlakte : undefined,
+        decimalError(vlak[field], vlakLabel(field, vlakIndex, vlakken.length)),
+      ),
     ),
   )
 }
 
 /**
- * The required fields of the whole wizard that are still empty. The steps only validate the
+ * The fields of the whole wizard that keep it from being saved: required but still empty, or
+ * holding a number the backend would refuse or misread ("1.250", "abc"). The steps only validate the
  * fields they render, and only the current step is rendered, so this checks the values
  * themselves. It follows the registerOptions of the fields, including the ones that are only
  * asked in some cases (the field of the chosen energie_type, the WOZ-peildatum when there are
@@ -69,22 +81,45 @@ export function findMissingFields(
     step: MissingField["step"],
     name: string,
     value: unknown,
-    message: string,
+    /** Shown when the field is empty; none for an optional field. */
+    message?: string,
+    /** What's wrong with the value it has, if anything. */
+    error?: string,
   ) => {
-    if (isEmpty(value)) missing.push({ step, name, message })
+    const problem = isEmpty(value) ? message : error
+    if (problem) missing.push({ step, name, message: problem })
   }
 
   // Woninggegevens
   const woning = (
     name: keyof typeof REQUIRED_MESSAGES & keyof GebruikersinvoerFormValues,
-  ) => check(STEP.woninggegevens, name, values[name], REQUIRED_MESSAGES[name])
+    error?: string,
+  ) =>
+    check(
+      STEP.woninggegevens,
+      name,
+      values[name],
+      REQUIRED_MESSAGES[name],
+      error,
+    )
   if (invoerwaarden?.woz_waarden?.length) woning("woz_peildatum_jaar")
-  woning("woz_waarde")
+  woning("woz_waarde", wholeNumberError(values.woz_waarde, "WOZ-waarde"))
   woning("energie_type")
   if (values.energie_type === "label") woning("energielabel_klasse")
-  if (values.energie_type === "index") woning("energie_index")
-  if (values.energie_type === "bouwjaar") woning("bouwjaar")
+  if (values.energie_type === "index") {
+    woning("energie_index", decimalError(values.energie_index, "Energie-index"))
+  }
+  if (values.energie_type === "bouwjaar") {
+    woning("bouwjaar", wholeNumberError(values.bouwjaar, "Bouwjaar"))
+  }
   woning("type_woning")
+  check(
+    STEP.woninggegevens,
+    "huidige_huurprijs",
+    values.huidige_huurprijs,
+    undefined,
+    huurprijsError(values.huidige_huurprijs),
+  )
 
   // Binnenruimtes; verwarmd and verkoeld are forced to a value where they aren't asked (see
   // VerwarmdVerkoeldFields), so they're only required where they are.
@@ -97,12 +132,20 @@ export function findMissingFields(
       hasVerkoeld = true,
       extra = [],
     } = BINNENRUIMTE_CONFIG[ruimte.type]
-    const room = (field: string, value: unknown, message: string) =>
+    const prefix = (message?: string) =>
+      message && `${binnenLabels[index]}: ${message}`
+    const room = (
+      field: string,
+      value: unknown,
+      message?: string,
+      error?: string,
+    ) =>
       check(
         STEP.binnenruimtes,
         `binnenruimtes.${index}.${field}`,
         value,
-        `${binnenLabels[index]}: ${message}`,
+        prefix(message),
+        prefix(error),
       )
 
     if (hasOppervlakte) oppervlakte(ruimte, room)
@@ -121,12 +164,20 @@ export function findMissingFields(
   const buitenruimtes = values.buitenruimtes ?? []
   const buitenLabels = getRoomLabels(buitenruimtes)
   buitenruimtes.forEach((ruimte, index) => {
-    const room = (field: string, value: unknown, message: string) =>
+    const prefix = (message?: string) =>
+      message && `${buitenLabels[index]}: ${message}`
+    const room = (
+      field: string,
+      value: unknown,
+      message?: string,
+      error?: string,
+    ) =>
       check(
         STEP.buitenruimtes,
         `buitenruimtes.${index}.${field}`,
         value,
-        `${buitenLabels[index]}: ${message}`,
+        prefix(message),
+        prefix(error),
       )
 
     if (ruimte.type !== "Parkeerruimte") oppervlakte(ruimte, room)
