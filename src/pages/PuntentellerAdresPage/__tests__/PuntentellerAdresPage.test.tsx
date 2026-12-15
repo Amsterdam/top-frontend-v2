@@ -26,6 +26,7 @@ const mockUseBagPdokAddress = vi.fn()
 const mockUseAddressInvoerwaarden = vi.fn()
 const mockUseAddressPuntentellingen = vi.fn()
 const mockUseInitialValues = vi.fn()
+const mockDownloadPdf = vi.fn()
 
 const DUMMY_INVOERWAARDEN: PuntentellerInvoerwaarden = {
   straat: "Tjasker",
@@ -111,6 +112,9 @@ vi.mock("../helpers/findMissingFields", () => ({
   findMissingFields: (...args: unknown[]) => mockFindMissingFields(...args),
 }))
 
+vi.mock("../StepResultaat/pdf/downloadPuntentellingPdf", () => ({
+  downloadPuntentellingPdf: (...args: unknown[]) => mockDownloadPdf(...args),
+}))
 vi.mock("@/components/toasts/useToast", () => ({
   useToast: () => ({
     showToast: mockShowToast,
@@ -212,17 +216,13 @@ describe("PuntentellerAdresPage", () => {
     cleanup()
   })
 
-  it("shows the backend's straat and huisnummer in the heading until PDOK has answered", async () => {
+  it("shows the backend's straat and huisnummer under the heading until PDOK has answered", async () => {
     render(<PuntentellerAdresPage />)
 
-    expect(
-      await screen.findByRole("heading", {
-        name: "Puntentelling (Tjasker 59)",
-      }),
-    ).toBeDefined()
+    expect(await screen.findByText("Tjasker 59")).toBeDefined()
   })
 
-  it("shows PDOK's weergavenaam of the bagId with postcode, without woonplaats", async () => {
+  it("shows PDOK's weergavenaam of the bagId, with postcode and woonplaats", async () => {
     mockUseBagPdokAddress.mockReturnValue({
       data: {
         weergavenaam: "Tjasker 59-H, 1035CS Amsterdam",
@@ -232,9 +232,7 @@ describe("PuntentellerAdresPage", () => {
     render(<PuntentellerAdresPage />)
 
     expect(
-      await screen.findByRole("heading", {
-        name: "Puntentelling (Tjasker 59-H, 1035CS)",
-      }),
+      await screen.findByText("Tjasker 59-H, 1035CS Amsterdam"),
     ).toBeDefined()
     expect(mockUseBagPdokAddress).toHaveBeenCalledWith("abc123")
   })
@@ -727,6 +725,92 @@ describe("PuntentellerAdresPage", () => {
         )
         expect(screen.getByText("Concept")).toBeDefined()
         expect(maakDefinitiefButton()).not.toBeNull()
+      })
+
+      describe("Download als pdf", () => {
+        const downloadButton = () =>
+          screen.queryByRole("button", { name: "Download als pdf" })
+
+        it("is only offered once saved and while the form is as it was saved", async () => {
+          render(<PuntentellerAdresPage />)
+
+          await screen.findByText("Stap woninggegevens")
+          expect(downloadButton()).toBeNull()
+
+          await save()
+          expect(
+            await screen.findByRole("button", { name: "Download als pdf" }),
+          ).toBeDefined()
+
+          fireEvent.click(screen.getByRole("link", { name: "Woning" }))
+          // Also on the other tabs.
+          expect(downloadButton()).not.toBeNull()
+          fireEvent.click(screen.getByRole("button", { name: "Bouwjaar 1990" }))
+
+          await waitFor(() => expect(downloadButton()).toBeNull())
+        })
+
+        it("stays for a definitief puntentelling", async () => {
+          mockMaakDefinitief.mockImplementation(
+            (
+              _id: number,
+              { onSuccess }: { onSuccess: (data: PuntentellingDetail) => void },
+            ) => onSuccess(DEFINITIEF),
+          )
+          render(<PuntentellerAdresPage />)
+          await save()
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Maak definitief" }),
+          )
+
+          await waitFor(() => expect(maakDefinitiefButton()).toBeNull())
+          expect(downloadButton()).not.toBeNull()
+        })
+
+        it("makes the pdf of the saved resultaat", async () => {
+          mockDownloadPdf.mockResolvedValue(undefined)
+          render(<PuntentellerAdresPage />)
+          await save()
+
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Download als pdf" }),
+          )
+
+          await waitFor(() =>
+            expect(mockDownloadPdf).toHaveBeenCalledWith(
+              expect.objectContaining({
+                resultaat: DUMMY_PUNTENTELLING.punten_resultaat,
+                completed: false,
+              }),
+            ),
+          )
+          expect(mockShowToast).not.toHaveBeenCalledWith(
+            expect.objectContaining({ title: "Pdf niet gemaakt" }),
+          )
+        })
+
+        it("says so when the pdf can't be made", async () => {
+          vi.spyOn(console, "error").mockImplementation(() => {})
+          mockDownloadPdf.mockRejectedValue(new Error("kapot"))
+          render(<PuntentellerAdresPage />)
+          await save()
+
+          fireEvent.click(
+            await screen.findByRole("button", { name: "Download als pdf" }),
+          )
+
+          await waitFor(() =>
+            expect(mockShowToast).toHaveBeenLastCalledWith(
+              expect.objectContaining({
+                title: "Pdf niet gemaakt",
+                severity: "error",
+              }),
+            ),
+          )
+          expect((downloadButton() as HTMLButtonElement | null)?.disabled).toBe(
+            false,
+          )
+        })
       })
 
       it("makes a reopened definitieve puntentelling a concept again once it's saved", async () => {

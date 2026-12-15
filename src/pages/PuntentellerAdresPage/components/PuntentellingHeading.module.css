@@ -1,7 +1,7 @@
-/* The height of an Amsterdam Design System button. Next to the heading, "Maak definitief" can
-   come and go without the row changing height and the page jumping. When the row wraps (mobile)
-   the heading is taller than this, so no empty line is left behind. */
-.concept {
+/* The height of an Amsterdam Design System button. Next to the heading, "Download als pdf" and
+   "Maak definitief" can come and go without the row changing height and the page jumping. When
+   the row wraps (mobile) the heading is taller than this, so no empty line is left behind. */
+.saved {
   min-block-size: calc(
     var(--ams-button-font-size) * var(--ams-button-line-height) + 2 *
       (var(--ams-button-padding-block) + var(--ams-button-border-width))

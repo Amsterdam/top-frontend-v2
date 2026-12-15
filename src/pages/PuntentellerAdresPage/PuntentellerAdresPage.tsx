@@ -124,11 +124,10 @@ export default function PuntentellerAdresPage() {
   const adres =
     pdokAddress?.weergavenaam.split(",")[0] ??
     [invoerwaarden?.straat, invoerwaarden?.huisnummer].filter(Boolean).join(" ")
-  // The heading adds PDOK's postcode, like formatAddress does ("Aalsmeerplein 1-H, 1059CA");
-  // the kruimelpad keeps the short adres. Without PDOK there's no postcode to show.
-  const adresMetPostcode = [adres, adres && pdokAddress?.postcode]
-    .filter(Boolean)
-    .join(", ")
+  // The heading and the pdf show the full adres, PDOK's whole weergavenaam ("Aalsmeerplein 1-H,
+  // 1059CA Amsterdam"); the kruimelpad keeps the short adres. Without PDOK there's no postcode
+  // or woonplaats to show.
+  const volledigAdres = pdokAddress?.weergavenaam ?? adres
 
   const steps = [
     <StepWoninggegevens
@@ -188,12 +187,13 @@ export default function PuntentellerAdresPage() {
           </Breadcrumb>
 
           <PuntentellingHeading
-            adres={adresMetPostcode}
+            adres={volledigAdres}
             completed={completed}
             savedPayload={savedPayload}
             onMaakDefinitief={onMaakDefinitief}
             isMaakDefinitiefPending={isMaakDefinitiefPending}
-            showMaakDefinitief={!storedChanges}
+            resultaat={resultaat}
+            showActions={!storedChanges}
           />
         </Grid.Cell>
 

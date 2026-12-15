@@ -3,6 +3,7 @@ import {
   Badge,
   Breadcrumb,
   Button,
+  Column,
   Grid,
   Heading,
   Paragraph,
@@ -101,8 +102,11 @@ export default function PuntentellingenPage() {
     openDialog()
   }
 
-  // "Aalsmeerplein 1-H": the part of PDOK's weergavenaam before the postcode, as in the search.
+  // "Aalsmeerplein 1-H": the part of PDOK's weergavenaam before the postcode, as in the search;
+  // for the kruimelpad. Under the heading the whole weergavenaam ("Aalsmeerplein 1-H, 1059CA
+  // Amsterdam"), as on the puntentelling itself.
   const adres = pdokAddress?.weergavenaam.split(",")[0]
+  const volledigAdres = pdokAddress?.weergavenaam
   // Input kept on this device that wasn't saved, e.g. after saving failed without signal.
   const storedChanges = bagId ? listStoredChanges(bagId) : []
 
@@ -133,7 +137,12 @@ export default function PuntentellingenPage() {
           </Breadcrumb.Link>
         </Breadcrumb>
         <Row align="between" alignVertical="center" wrap>
-          <Heading level={1}>Puntentellingen {adres && `(${adres})`}</Heading>
+          <Column gap="none">
+            <Heading level={1}>Puntentellingen</Heading>
+            {volledigAdres && (
+              <Paragraph size="large">{volledigAdres}</Paragraph>
+            )}
+          </Column>
           <Button
             variant="primary"
             iconBefore
