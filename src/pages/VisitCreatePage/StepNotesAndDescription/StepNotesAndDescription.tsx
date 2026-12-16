@@ -4,6 +4,7 @@ import {
   ChevronBackwardIcon,
   SaveIcon,
 } from "@amsterdam/design-system-react-icons"
+import { DictationButton } from "@/components"
 import { type FormValuesVisit } from "../FormValuesVisit"
 
 type Props = {
@@ -17,16 +18,24 @@ export const StepNotesAndDescription = ({ onPrevStep }: Props) => {
         label="Eigen notitie voor rapportage"
         name="personal_notes"
         placeholder="Eigen notities voor rapportage en debrief (alleen zichtbaar voor je team, niet in logboek of zaakhistorie AZA)."
-        className="ams-mb-l"
         rows={5}
+      />
+      <DictationButton<FormValuesVisit>
+        name="personal_notes"
+        fieldLabel="Eigen notitie voor rapportage"
+        className="ams-mb-l"
       />
 
       <TextAreaControl<FormValuesVisit>
         label="Korte samenvatting voor logboek"
         name="description"
         placeholder="Deze korte toelichting van je bezoek is voor iedereen zichtbaar in AZA."
-        className="ams-mb-l"
         rows={5}
+      />
+      <DictationButton<FormValuesVisit>
+        name="description"
+        fieldLabel="Korte samenvatting voor logboek"
+        className="ams-mb-l"
       />
       <ActionGroup>
         <Button

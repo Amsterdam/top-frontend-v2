@@ -1,4 +1,5 @@
 export * from "./BabyIcon"
 export * from "./FootprintsIcon"
 export * from "./LogbookIcon"
+export * from "./MicrophoneIcon"
 export * from "./TagIcon"
