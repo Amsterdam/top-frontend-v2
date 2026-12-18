@@ -197,7 +197,7 @@ export default function CaseDetailPage() {
           <Button
             variant="secondary"
             icon={AwardRibbonIcon}
-            onClick={() => navigate(`/puntenteller/${bagId}/nieuw`)}
+            onClick={() => navigate(`/puntenteller/${bagId}`)}
           >
             Puntenteller
           </Button>
