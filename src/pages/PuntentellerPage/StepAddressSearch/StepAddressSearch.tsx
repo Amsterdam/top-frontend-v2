@@ -65,7 +65,9 @@ export function StepAddressSearch({ onSelectAddress }: Props) {
       <Paragraph className="ams-mb-m">
         Zoek het adres van de woning. We halen automatisch beschikbare gegevens
         op, zoals de WOZ-waarde en het energielabel. Daarna kun je de kenmerken
-        van de woning controleren en de puntentelling compleet maken.
+        van de woning controleren en de puntentelling compleet maken. De huidige
+        berekening is gebaseerd op het woningwaarderingsstelsel van{" "}
+        <strong>2026</strong>.
       </Paragraph>
 
       <SearchField
