@@ -255,7 +255,7 @@ export default function CaseDetailPage() {
       {dialog}
       <Grid paddingVertical="large" gapVertical="large">
         <Grid.Cell span="all" appearance="transparent">
-          <Column gap="large">
+          <Column gap="small">
             {backLink}
             {itineraryItem || isItineraryLoading ? (
               renderHeader()
