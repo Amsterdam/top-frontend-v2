@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react"
 import { DescriptionList } from "@amsterdam/design-system-react"
+import styles from "./Description.module.css"
 
 export type DescriptionItem = {
   label: ReactNode
@@ -24,7 +25,10 @@ export function Description({ data, termsWidth, className }: Props) {
             <DescriptionList.Term key={`term-${index}`}>
               {item.label}
             </DescriptionList.Term>
-            <DescriptionList.Description key={`description-${index}`}>
+            <DescriptionList.Description
+              key={`description-${index}`}
+              className={styles.value}
+            >
               {item.value}
             </DescriptionList.Description>
           </Fragment>

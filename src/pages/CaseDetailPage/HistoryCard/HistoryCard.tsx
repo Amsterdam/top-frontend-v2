@@ -1,3 +1,4 @@
+import { Paragraph } from "@amsterdam/design-system-react"
 import { Card, CardListSkeleton, CaseEventTimeline } from "@/components"
 import { useCaseEvents } from "@/api/hooks"
 import { HistoryIcon } from "@amsterdam/design-system-react-icons"
@@ -22,7 +23,11 @@ export default function HistoryCard({ caseId, loading = false }: Props) {
       loadingBody={<CardListSkeleton items={4} linesPerItem={2} />}
       error={isError ? "Zaakhistorie kon niet worden opgehaald." : undefined}
     >
-      <CaseEventTimeline data={events} />
+      {events?.length === 0 ? (
+        <Paragraph>Er is nog geen zaakhistorie.</Paragraph>
+      ) : (
+        <CaseEventTimeline data={events} />
+      )}
     </Card>
   )
 }

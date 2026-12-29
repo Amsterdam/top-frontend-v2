@@ -1,0 +1,4 @@
+/* Keeps the line breaks people type in a text area, such as in a Toelichting. */
+.value {
+  white-space: pre-line;
+}

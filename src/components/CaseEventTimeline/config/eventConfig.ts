@@ -1,3 +1,4 @@
+import { formatDate } from "@/shared"
 import { caseTypesMap } from "./eventTypes"
 import {
   caseCloseLabelsMap,
@@ -94,7 +95,11 @@ export const EVENT_CONFIG: Record<string, EventConfig> = {
 
   SCHEDULE: {
     title: eventTypeTitle,
-    fields: mapFields(scheduleLabelsMap),
+    fields: mapFields(scheduleLabelsMap, {
+      // Only a date is entered (midnight, local time), stored as UTC.
+      visit_from_datetime: (value: unknown) =>
+        formatDate(value as string | null, "dddd D MMMM YYYY"),
+    }),
   },
 
   SUMMON: {
