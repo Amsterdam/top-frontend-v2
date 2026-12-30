@@ -9,6 +9,7 @@ import { RadioControl, TextAreaControl } from "@amsterdam/ee-ads-rhf"
 import { useFormContext, useWatch } from "react-hook-form"
 import { type FormValuesVisit } from "../FormValuesVisit"
 import { useItinerary } from "@/api/hooks"
+import { DictationButton } from "@/components"
 import { mapToOptions } from "@/forms/utils/mapToOptions"
 
 type Props = {
@@ -36,6 +37,11 @@ export const StepNextVisitSuggestion = ({ onPrevStep, onNextStep }: Props) => {
     name: "suggest_next_visit_description",
   })
 
+  const showDescription =
+    suggestNextVisit === "unknown" ||
+    suggestNextVisit === "evening" ||
+    suggestNextVisit === "weekend"
+
   const disabled =
     !suggestNextVisit ||
     (suggestNextVisit !== "daytime" && !suggestNextVisitDescription)
@@ -59,19 +65,19 @@ export const StepNextVisitSuggestion = ({ onPrevStep, onNextStep }: Props) => {
         label="Toelichting"
         name="suggest_next_visit_description"
         placeholder="Geef hier een toelichting waarom het vervolgbezoek niet overdag kan plaatsvinden of waarom het niet langer uitgezet hoeft te worden."
-        wrapperProps={{
-          className: "ams-mb-l",
-        }}
         registerOptions={{
           required: "Deze vraag is verplicht",
         }}
-        shouldShow={(watch) =>
-          watch("suggest_next_visit") === "unknown" ||
-          watch("suggest_next_visit") === "evening" ||
-          watch("suggest_next_visit") === "weekend"
-        }
+        shouldShow={showDescription}
         rows={5}
       />
+      {showDescription && (
+        <DictationButton<FormValuesVisit>
+          name="suggest_next_visit_description"
+          fieldLabel="Toelichting"
+          className="ams-mb-l"
+        />
+      )}
 
       <ActionGroup>
         <Button

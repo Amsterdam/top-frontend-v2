@@ -1,0 +1,113 @@
+/* Row below the field: button on the left, status next to it. */
+.container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+
+.button {
+  padding: 0.375rem;
+}
+
+/* "Opnieuw" and "Leegmaken", pushed to the right of the row. */
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+/* While listening the button becomes a filled pause button in the design
+   system's interactive colour. The doubled class and :not(:disabled) beat the
+   specificity of the design system's own (hover) background rules. */
+.button.listening {
+  background-color: var(--ams-color-interactive);
+  color: var(--ams-color-text-inverse);
+}
+
+.button.listening:hover:not(:disabled) {
+  background-color: var(--ams-color-interactive-hover);
+  color: var(--ams-color-text-inverse);
+}
+
+.error {
+  color: var(--ams-color-feedback-error);
+}
+
+/* One dot is always shown; five more appear one by one, then it starts over
+   at one. All dots always take up space, so the text does not shift. */
+.dots span:nth-child(2) {
+  animation: dot-2 2.4s steps(1, end) infinite;
+}
+
+.dots span:nth-child(3) {
+  animation: dot-3 2.4s steps(1, end) infinite;
+}
+
+.dots span:nth-child(4) {
+  animation: dot-4 2.4s steps(1, end) infinite;
+}
+
+.dots span:nth-child(5) {
+  animation: dot-5 2.4s steps(1, end) infinite;
+}
+
+.dots span:nth-child(6) {
+  animation: dot-6 2.4s steps(1, end) infinite;
+}
+
+@keyframes dot-2 {
+  0% {
+    visibility: hidden;
+  }
+  16.67% {
+    visibility: visible;
+  }
+}
+
+@keyframes dot-3 {
+  0% {
+    visibility: hidden;
+  }
+  33.33% {
+    visibility: visible;
+  }
+}
+
+@keyframes dot-4 {
+  0% {
+    visibility: hidden;
+  }
+  50% {
+    visibility: visible;
+  }
+}
+
+@keyframes dot-5 {
+  0% {
+    visibility: hidden;
+  }
+  66.67% {
+    visibility: visible;
+  }
+}
+
+@keyframes dot-6 {
+  0% {
+    visibility: hidden;
+  }
+  83.33% {
+    visibility: visible;
+  }
+}
+
+/* Without animation, show only the three fixed dots. */
+@media (prefers-reduced-motion: reduce) {
+  .dots span {
+    animation: none;
+  }
+
+  .dots span:nth-child(n + 4) {
+    visibility: hidden;
+  }
+}

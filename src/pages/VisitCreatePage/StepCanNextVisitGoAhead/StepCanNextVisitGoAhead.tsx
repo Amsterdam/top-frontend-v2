@@ -5,6 +5,7 @@ import {
   ChevronBackwardIcon,
   SaveIcon,
 } from "@amsterdam/design-system-react-icons"
+import { DictationButton } from "@/components"
 import { type FormValuesVisit } from "../FormValuesVisit"
 
 type Props = {
@@ -28,9 +29,10 @@ export const StepCanNextVisitGoAhead = ({ onPrevStep }: Props) => {
     name: "can_next_visit_go_ahead_description_no",
   })
 
+  const showDescriptionNo = canGoAheadValue === "no"
+
   const disabled =
-    !canGoAheadValue ||
-    (canGoAheadValue === "no" && !canNextVisitGoAheadDescriptionNo)
+    !canGoAheadValue || (showDescriptionNo && !canNextVisitGoAheadDescriptionNo)
 
   return (
     <>
@@ -71,10 +73,16 @@ export const StepCanNextVisitGoAhead = ({ onPrevStep }: Props) => {
         registerOptions={{
           required: "Toelichting is verplicht",
         }}
-        className="ams-mb-l"
-        shouldShow={(watch) => watch("can_next_visit_go_ahead") === "no"}
+        shouldShow={showDescriptionNo}
         rows={5}
       />
+      {showDescriptionNo && (
+        <DictationButton<FormValuesVisit>
+          name="can_next_visit_go_ahead_description_no"
+          fieldLabel="Toelichting"
+          className="ams-mb-l"
+        />
+      )}
       <ActionGroup>
         <Button
           onClick={onPrevStep}
