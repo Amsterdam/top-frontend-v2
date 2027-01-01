@@ -67,7 +67,7 @@ export function StepAddressSearch({ onSelectAddress }: Props) {
         op, zoals de WOZ-waarde en het energielabel. Daarna kun je de kenmerken
         van de woning controleren en de puntentelling compleet maken. De huidige
         berekening is gebaseerd op het woningwaarderingsstelsel van{" "}
-        <strong>2026</strong>.
+        <strong>2027</strong>.
       </Paragraph>
 
       <SearchField
