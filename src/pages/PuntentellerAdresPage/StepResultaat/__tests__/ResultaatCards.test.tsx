@@ -82,6 +82,31 @@ describe("HuurprijsCard", () => {
     expect(puntenOf("Totaal per maand")).toBe("€ 690,00")
   })
 
+  it("shows the WOZ-opslag in the table, also without other opslagen", () => {
+    render(
+      <HuurprijsCard
+        resultaat={{
+          ...RESULTAAT,
+          totaal_punten: 186,
+          huurprijsopslagen: [],
+          maximale_huurprijs: {
+            bedrag: 1263.32,
+            met_opslagen: 1482.22,
+            prijspeil: "2027-01-01",
+            woz_opslag: 218.9,
+            punten_zonder_woz_cap: 217,
+          },
+        }}
+      />,
+    )
+
+    expect(puntenOf("Basishuurprijs (186 punten)")).toBe("€ 1.263,32")
+    expect(puntenOf("WOZ-opslag (217 punten zonder WOZ-cap)")).toBe(
+      "+ € 218,90",
+    )
+    expect(puntenOf("Totaal per maand")).toBe("€ 1.482,22")
+  })
+
   it("shows just the huurprijs and its huurprijstabel without opslagen", () => {
     render(
       <HuurprijsCard

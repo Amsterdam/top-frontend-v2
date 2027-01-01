@@ -59,7 +59,12 @@ type PuntentellerResultaat = {
   /** Maximale kale huur per maand; null when no huurprijstabel applies. */
   maximale_huurprijs: {
     bedrag: number
+    /** Includes the huurprijsopslagen and the woz_opslag. */
     met_opslagen: number
+    /** Opslag in euro's after the WOZ-cap; 0 without one, missing on an older backend. */
+    woz_opslag?: number
+    /** The punten without the WOZ-cap; null when there's no woz_opslag. */
+    punten_zonder_woz_cap?: number | null
     /** ISO date of the huurprijstabel used. */
     prijspeil: string
   } | null

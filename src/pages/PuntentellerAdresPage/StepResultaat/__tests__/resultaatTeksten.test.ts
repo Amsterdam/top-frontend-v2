@@ -53,9 +53,41 @@ describe("huurprijsopslagBedragen", () => {
         ]),
       ),
     ).toEqual([
-      { naam: "Monument", procent: 15, bedrag: 150 },
-      { naam: "Nieuwbouw", procent: 5, bedrag: 50 },
+      { label: "Opslag Monument (15%)", bedrag: 150 },
+      { label: "Opslag Nieuwbouw (5%)", bedrag: 50 },
     ])
+  })
+
+  it("keeps the WOZ-opslag apart from the opslagen by procent", () => {
+    expect(
+      huurprijsopslagBedragen(
+        resultaat(
+          {
+            ...MAXIMALE,
+            met_opslagen: 1350,
+            woz_opslag: 200,
+            punten_zonder_woz_cap: 217,
+          },
+          [{ naam: "Monument", procent: 15 }],
+        ),
+      ),
+    ).toEqual([
+      { label: "Opslag Monument (15%)", bedrag: 150 },
+      { label: "WOZ-opslag (217 punten zonder WOZ-cap)", bedrag: 200 },
+    ])
+  })
+
+  it("has no WOZ-opslag when it's 0", () => {
+    expect(
+      huurprijsopslagBedragen(
+        resultaat({
+          ...MAXIMALE,
+          met_opslagen: 1000,
+          woz_opslag: 0,
+          punten_zonder_woz_cap: null,
+        }),
+      ),
+    ).toEqual([])
   })
 })
 

@@ -175,11 +175,9 @@ export function HuurprijsCard({
                 {formatEuro(huurprijs.bedrag)}
               </Table.Cell>
             </Table.Row>
-            {opslagen.map(({ naam, procent, bedrag }) => (
-              <Table.Row key={naam}>
-                <Table.Cell>
-                  Opslag {naam} ({formatPunten(procent)}%)
-                </Table.Cell>
+            {opslagen.map(({ label, bedrag }) => (
+              <Table.Row key={label}>
+                <Table.Cell>{label}</Table.Cell>
                 <Table.Cell align="end" className={styles.punten}>
                   + {formatEuro(bedrag)}
                 </Table.Cell>

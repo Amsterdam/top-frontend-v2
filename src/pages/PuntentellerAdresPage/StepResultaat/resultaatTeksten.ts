@@ -36,21 +36,34 @@ export function regelLabel({
 }
 
 /**
- * The huurprijsopslagen in euro's. The backend only gives their total; it's split over the
- * opslagen by their procent, so they add up to it exactly.
+ * The opslagen on the basishuurprijs in euro's. The backend gives the WOZ-opslag as an amount,
+ * but only the total of the others; that's split over them by their procent. Together they add
+ * up to the difference between the basishuurprijs and the maximale huurprijs.
  */
 export function huurprijsopslagBedragen(resultaat: PuntentellerResultaat) {
   const huurprijs = resultaat.maximale_huurprijs
-  const totaal = huurprijs ? huurprijs.met_opslagen - huurprijs.bedrag : 0
-  const procent = resultaat.huurprijsopslagen.reduce(
+  if (!huurprijs) return []
+
+  const wozOpslag = huurprijs.woz_opslag ?? 0
+  const totaal = huurprijs.met_opslagen - huurprijs.bedrag - wozOpslag
+  const totaalProcent = resultaat.huurprijsopslagen.reduce(
     (sum, o) => sum + o.procent,
     0,
   )
-  return resultaat.huurprijsopslagen.map(({ naam, procent: opslag }) => ({
-    naam,
-    procent: opslag,
-    bedrag: procent ? (totaal * opslag) / procent : 0,
+  const opslagen = resultaat.huurprijsopslagen.map(({ naam, procent }) => ({
+    label: `Opslag ${naam} (${formatPunten(procent)}%)`,
+    bedrag: totaalProcent ? (totaal * procent) / totaalProcent : 0,
   }))
+  if (wozOpslag <= 0) return opslagen
+
+  const punten = huurprijs.punten_zonder_woz_cap
+  return [
+    ...opslagen,
+    {
+      label: `WOZ-opslag${punten ? ` (${formatPunten(punten)} punten zonder WOZ-cap)` : ""}`,
+      bedrag: wozOpslag,
+    },
+  ]
 }
 
 export const ONGELDIGE_HUIDIGE_HUURPRIJS =

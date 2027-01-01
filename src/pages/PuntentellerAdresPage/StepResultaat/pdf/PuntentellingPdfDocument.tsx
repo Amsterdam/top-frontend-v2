@@ -265,8 +265,8 @@ function Huurprijs({
               label: `Basishuurprijs (${formatPunten(resultaat.totaal_punten)} punten)`,
               value: formatEuro(huurprijs.bedrag),
             },
-            ...opslagen.map(({ naam, procent, bedrag }) => ({
-              label: `Opslag ${naam} (${formatPunten(procent)}%)`,
+            ...opslagen.map(({ label, bedrag }) => ({
+              label,
               value: `+ ${formatEuro(bedrag)}`,
             })),
           ]}
